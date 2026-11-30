@@ -829,27 +829,34 @@ pub fn loft(profiles: &[&[Vec2]], zs: &[f64], seg: usize) -> Result<Mesh> {
 /// path: its local `(u, v)` map to the in-plane normal (⊥ the path tangent, in
 /// XY) and `+Z`. Adjacent stations are skinned and the two ends capped.
 ///
-/// v1 scope (documented, like `loft`): the path is a 2D XY polyline; the profile
-/// is a single outer contour; the path is treated as **open** (two caps).
-/// Faceted — the path polyline is the tessellation; very tight bends where the
-/// miter self-intersects may show artifacts.
-pub fn sweep(profile: &[Vec2], path: &[Vec2]) -> Result<Mesh> {
-    if profile.len() < 3 {
-        return Err(CadError::Geometry(
-            "sweep profile needs at least 3 points".into(),
-        ));
-    }
+/// The profile may carry **holes** (a bore) — it sweeps as a hollow tube/pipe,
+/// reusing the extruder's keyhole-bridged caps and per-loop walls.
+///
+/// v1 scope (documented, like `loft`): the path is a 2D XY polyline; the first
+/// region of the profile (outer + its holes) is used; the path is **open** (two
+/// caps). Faceted — the path polyline is the tessellation; very tight bends where
+/// the miter self-intersects may show artifacts.
+pub fn sweep(profile: &Shape, path: &[Vec2]) -> Result<Mesh> {
     if path.len() < 2 {
         return Err(CadError::Geometry(
             "sweep path needs at least 2 points".into(),
         ));
     }
-    // Force the profile CCW so caps/walls share one outward orientation.
-    let mut prof = profile.to_vec();
-    if signed_area_pts(&prof) < 0.0 {
-        prof.reverse();
+    // Normalize so the outer contour is CCW and any holes CW (extrude's invariant).
+    let mut prof = profile.clone();
+    prof.normalize_windings();
+    let regions = prof.regions();
+    let region = regions
+        .first()
+        .ok_or_else(|| CadError::Geometry("sweep profile is empty".into()))?;
+    if region.outer.points.len() < 3 {
+        return Err(CadError::Geometry(
+            "sweep profile needs at least 3 points".into(),
+        ));
     }
-    let n = prof.len();
+    // Flat ring (outer then each hole) + cap triangulation — the extrude layout.
+    let holes_slices: Vec<&[Vec2]> = region.holes.iter().map(|h| h.points.as_slice()).collect();
+    let (ring, tris2d) = triangulate_with_holes(&region.outer.points, &holes_slices)?;
 
     let dir = |a: Vec2, b: Vec2| -> Vec2 {
         let d = b - a;
@@ -884,23 +891,27 @@ pub fn sweep(profile: &[Vec2], path: &[Vec2]) -> Result<Mesh> {
         let b3 = Vec3::new(0.0, 0.0, 1.0);
         let origin = Vec3::new(path[i].x, path[i].y, 0.0);
         base.push(m.verts.len());
-        for &p in &prof {
+        for &p in &ring {
             m.verts.push(origin + n3 * p.x + b3 * p.y);
         }
     }
 
-    // Skin adjacent stations (identity profile correspondence).
+    // Walls: skin each loop span (outer, then each hole) between adjacent
+    // stations. push_wall wraps within [start, start+len), so the CCW outer and
+    // CW holes get outward / inward walls automatically — a hollow tube.
     for k in 0..stations - 1 {
         let (b, t) = (base[k], base[k + 1]);
-        for i in 0..n {
-            let ni = (i + 1) % n;
-            m.tris.push([b + i, b + ni, t + ni]);
-            m.tris.push([b + i, t + ni, t + i]);
+        let mut start = 0usize;
+        push_wall(&mut m, b, t, start, region.outer.points.len());
+        start += region.outer.points.len();
+        for h in &region.holes {
+            let len = h.points.len();
+            push_wall(&mut m, b, t, start, len);
+            start += len;
         }
     }
 
-    // End caps from the profile triangulation (start reversed).
-    let (_r, tris2d) = triangulate_with_holes(&prof, &[])?;
+    // Annular end caps from the profile triangulation (start reversed).
     let b0 = base[0];
     let bl = *base.last().unwrap();
     for tr in &tris2d {

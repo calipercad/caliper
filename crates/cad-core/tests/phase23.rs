@@ -21,15 +21,15 @@ fn square(s: f64) -> Vec<Vec2> {
     ]
 }
 
-fn pts(s: &Shape) -> Vec<Vec2> {
-    s.contours[0].points.clone()
+fn shp(pts: Vec<Vec2>) -> Shape {
+    Shape::polyline(pts, true)
 }
 
 #[test]
 fn straight_sweep_is_a_prism() {
     let (s, len) = (6.0, 40.0);
     let path = vec![Vec2::new(0.0, 0.0), Vec2::new(len, 0.0)];
-    let m = geom3d::sweep(&square(s), &path).unwrap();
+    let m = geom3d::sweep(&shp(square(s)), &path).unwrap();
     assert!(m.is_closed_manifold(), "straight sweep is closed");
     assert_eq!(m.euler_characteristic(), 2);
     let v = m.signed_volume();
@@ -41,7 +41,7 @@ fn straight_sweep_is_a_prism() {
 
 #[test]
 fn bent_sweep_is_closed() {
-    let prof = pts(&Shape::circle(4.0, 24));
+    let prof = Shape::circle(4.0, 24);
     let path = vec![
         Vec2::new(0.0, 0.0),
         Vec2::new(30.0, 0.0),
@@ -56,10 +56,10 @@ fn bent_sweep_is_closed() {
 #[test]
 fn errors_on_degenerate() {
     // path with < 2 points
-    assert!(geom3d::sweep(&square(5.0), &[Vec2::new(0.0, 0.0)]).is_err());
+    assert!(geom3d::sweep(&shp(square(5.0)), &[Vec2::new(0.0, 0.0)]).is_err());
     // profile with < 3 points
     let seg = vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0)];
-    assert!(geom3d::sweep(&seg, &[Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)]).is_err());
+    assert!(geom3d::sweep(&shp(seg), &[Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)]).is_err());
 }
 
 #[test]

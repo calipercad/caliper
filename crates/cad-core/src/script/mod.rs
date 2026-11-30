@@ -832,24 +832,32 @@ impl Interpreter {
             .pos_str(1)
             .ok_or_else(|| CadError::Arg("sweep needs a path: sweep <profile> <path>".into()))?
             .to_string();
-        let mut pts: Vec<Vec<Vec2>> = Vec::with_capacity(2);
-        for (nm, what) in [(&prof_name, "profile"), (&path_name, "path")] {
-            let e = self.scene.resolve(Some(nm))?;
-            match &e.geom {
-                Geometry::Shape(s) => {
-                    let c = s.contours.first().ok_or_else(|| {
-                        CadError::Geometry(format!("sweep {what} '{nm}' has no contour"))
-                    })?;
-                    pts.push(c.points.clone());
-                }
-                Geometry::Mesh(_) => {
-                    return Err(CadError::Arg(format!(
-                        "sweep {what} '{nm}' must be a 2D shape"
-                    )))
-                }
+        // Profile keeps its full Shape (outer + any holes → a hollow sweep); the
+        // path contributes its outer contour's points.
+        let profile = match &self.scene.resolve(Some(&prof_name))?.geom {
+            Geometry::Shape(s) => s.clone(),
+            Geometry::Mesh(_) => {
+                return Err(CadError::Arg(format!(
+                    "sweep profile '{prof_name}' must be a 2D shape"
+                )))
             }
-        }
-        let mesh = geom3d::sweep(&pts[0], &pts[1])?;
+        };
+        let path = match &self.scene.resolve(Some(&path_name))?.geom {
+            Geometry::Shape(s) => s
+                .contours
+                .first()
+                .ok_or_else(|| {
+                    CadError::Geometry(format!("sweep path '{path_name}' has no contour"))
+                })?
+                .points
+                .clone(),
+            Geometry::Mesh(_) => {
+                return Err(CadError::Arg(format!(
+                    "sweep path '{path_name}' must be a 2D shape"
+                )))
+            }
+        };
+        let mesh = geom3d::sweep(&profile, &path)?;
         let name = args.name().unwrap_or_else(|| format!("{prof_name}_swept"));
         self.scene.add(name.clone(), Geometry::Mesh(mesh));
         Ok(format!(

@@ -3,6 +3,19 @@
 All notable changes to Caliper are recorded here. Versions map to roadmap
 phases (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
+## [1.13.0] — Hollow sweep (profiles with a bore)
+
+- **`sweep` now honors the profile's holes** → real tubes/pipes, not solid rods.
+  Give a cross-section a bore (a `washer` skill, or a 2D `subtract`) and
+  `sweep <profile> <path>` skins both the outer wall and the bore, with annular
+  end caps — a verified closed genus-1 solid. A no-hole profile still sweeps to a
+  solid, unchanged.
+- Kernel: `geom3d::sweep` takes a `&Shape` (hole-aware, like `extrude`) and
+  reuses the extruder's `triangulate_with_holes` caps + per-loop `push_wall`
+  walls at each path station. No new deps; `std`-only.
+- Scope (v1): first region (outer + its holes), 2D XY path, open path, faceted.
+- Example: `examples/hollow-pipe.cad` (a washer profile along a bent track).
+
 ## [1.12.1] — Clearer AI model errors
 
 - **Fixed (DX):** when the AI endpoint rejects the configured model (common on a

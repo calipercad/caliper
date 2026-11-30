@@ -110,8 +110,9 @@ Caliper/                 workspace root (no package)
   `surface_area`, `centroid` (volume-weighted via signed tetrahedra). Free
   functions: `extrude` (holed caps via keyhole bridging over `regions()`, welded
   to one shared vertex ring), `revolve`, `loft` (skin N arc-length-resampled,
-  twist-aligned rings; shared caps → watertight), `sweep` (carry a profile along
-  a 2D path — per-station mitered frame, loft-style skin, capped ends),
+  twist-aligned rings; shared caps → watertight), `sweep` (carry a `Shape`
+  profile along a 2D path — per-station mitered frame, loft-style skin, capped
+  ends; honors the profile's holes → hollow tubes, genus 1),
   `triangulate_with_holes`, `triangulate` (ear-clipping with a fan fallback).
 - **`geom3d::section`** — `section(mesh, axis, at)` slices a mesh by an
   axis-aligned plane: marching-triangles cut segments are welded on a grid and

@@ -364,6 +364,29 @@ rendering a closed solid.
 
 ---
 
+## Phase 24 — Hollow sweep ✅ (v1.13)
+
+**Objective.** Make `sweep` produce real tubes/pipes — a cross-section with a
+bore, not just a solid rod.
+
+**Delivered.** `geom3d::sweep` now takes a `&Shape` and honors its holes: at each
+path station it lays down the full extrude-style ring (outer + holes) and skins
+each loop with `push_wall`, capping the ends with the keyhole-bridged
+`triangulate_with_holes` — a verified closed genus-1 solid. No command change: a
+profile with a bore (e.g. `skill washer`, or a 2D `subtract`) sweeps hollow
+automatically. `examples/hollow-pipe.cad` demos it. A no-hole profile is
+unchanged (solid, genus 0).
+
+**Scope.** `std`-only, zero crates. v1: first region (outer + its holes), 2D XY
+path, open path, faceted. Multiple disjoint regions deferred.
+
+**Checkpoint (met).** `crates/cad-core/tests/phase24.rs` — hollow straight tube =
+annulus prism (exact volume), Euler 0 (genus 1); bent hollow tube Euler 0; solid
+profile still genus 0 — plus `cargo +stable test/fmt/clippy` green and the
+example measuring genus 1.
+
+---
+
 ## Phase 0 — Foundation ✅ (v0.1)
 
 **Delivered.** Geometry kernel (`Vec/Mat`, `Contour`/`Shape`, `Mesh`,
