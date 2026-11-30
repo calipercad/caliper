@@ -63,11 +63,16 @@ brew tap calipercad/caliper
 brew trust calipercad/caliper       # Homebrew 7+ asks you to trust third-party taps
 brew install caliper
 
-# ...or Cargo, straight from the repo
+# ...or Cargo, straight from the repo (no trust step needed)
 cargo install --git https://github.com/calipercad/caliper cad-cli
 
 cad                                     # start the interactive shell
 ```
+
+`brew trust` is Homebrew 7+'s one-time consent gate for any third-party tap — our
+tap's formula builds from a **sha256-pinned** source tarball, so you're trusting a
+specific verified release, not arbitrary code. Prefer no trust prompt at all? The
+Cargo route above needs none.
 
 (We publish only the CLI this way, not the `cad-core`/`cad-cli` library crates —
 the kernel API is still evolving. To build on the kernel, depend on it by git:
