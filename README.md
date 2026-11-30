@@ -52,12 +52,31 @@ cutters, pen plotters, CNC, and 3D printers**.
   commands, watch it update), `cad new <name> [template]` starters, a
   `tutorial`, and "did you mean?" suggestions on typos.
 
-## Install & build
+## Install
+
+The `cad` command installs from source — no crates.io package, nothing to trust
+beyond this repo. Both build the dependency-free kernel with a Rust toolchain.
+
+```sh
+# Homebrew (macOS/Linux)
+brew install calipercad/caliper/caliper
+
+# Cargo, straight from the repo
+cargo install --git https://github.com/calipercad/caliper cad-cli
+
+cad                                     # start the interactive shell
+```
+
+(We publish only the CLI this way, not the `cad-core`/`cad-cli` library crates —
+the kernel API is still evolving. To build on the kernel, depend on it by git:
+`cad-core = { git = "https://github.com/calipercad/caliper" }`.)
+
+## Build from source
 
 Requires a recent stable Rust toolchain.
 
 ```sh
-git clone <your-fork> Caliper && cd Caliper
+git clone https://github.com/calipercad/caliper && cd caliper
 cargo install --path crates/cad-cli    # installs the `cad` binary to ~/.cargo/bin
 cad                                     # start the interactive shell
 ```

@@ -155,8 +155,10 @@ cad&gt; render mode=hlr
 
   <section>
     <h2>60-second start</h2>
-    <pre class="code"><span class="c"># install</span>
-cargo install --path crates/cad-cli
+    <pre class="code"><span class="c"># install (macOS/Linux)</span>
+brew install calipercad/caliper/caliper
+<span class="c"># ...or with cargo, straight from the repo</span>
+cargo install --git https://github.com/calipercad/caliper cad-cli
 
 <span class="c"># build a bored block, measure it, export for printing</span>
 <span class="k">box</span> 40 40 20 name=blk
