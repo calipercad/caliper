@@ -59,9 +59,11 @@ beyond this repo. Both build the dependency-free kernel with a Rust toolchain.
 
 ```sh
 # Homebrew (macOS/Linux)
-brew install calipercad/caliper/caliper
+brew tap calipercad/caliper
+brew trust calipercad/caliper       # Homebrew 7+ asks you to trust third-party taps
+brew install caliper
 
-# Cargo, straight from the repo
+# ...or Cargo, straight from the repo
 cargo install --git https://github.com/calipercad/caliper cad-cli
 
 cad                                     # start the interactive shell

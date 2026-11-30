@@ -155,8 +155,9 @@ cad&gt; render mode=hlr
 
   <section>
     <h2>60-second start</h2>
-    <pre class="code"><span class="c"># install (macOS/Linux)</span>
-brew install calipercad/caliper/caliper
+    <pre class="code"><span class="c"># install (macOS/Linux) — trust is a one-time Homebrew 7+ step</span>
+brew tap calipercad/caliper &amp;&amp; brew trust calipercad/caliper
+brew install caliper
 <span class="c"># ...or with cargo, straight from the repo</span>
 cargo install --git https://github.com/calipercad/caliper cad-cli
 

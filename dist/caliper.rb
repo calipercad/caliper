@@ -5,7 +5,8 @@
 # from source with only a Rust toolchain (the kernel is dependency-free; the `ai`
 # command shells out to `curl` + `jq` at runtime, both already present on macOS).
 #
-# Install:  brew install calipercad/caliper/caliper
+# Install:  brew tap calipercad/caliper && brew trust calipercad/caliper
+#           brew install caliper
 # Bump:     update `url` + `sha256` to the new tag's tarball each release.
 class Caliper < Formula
   desc "Terminal-native, AI-assisted parametric CAD toolkit"
