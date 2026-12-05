@@ -47,6 +47,26 @@ fn gridfinity_is_manifold() {
     }
 }
 
+/// The default bevel gear is a valid closed-manifold solid with positive volume.
+#[test]
+fn bevel_gear_is_closed_manifold() {
+    let mut it = Interpreter::new();
+    it.exec_line("skill bevel_gear name=bg").unwrap();
+    match &it.scene.get("bg").expect("bevel_gear entity").geom {
+        Geometry::Mesh(m) => {
+            assert!(
+                m.is_closed_manifold(),
+                "default bevel_gear must be a closed manifold"
+            );
+            assert!(
+                m.signed_volume() > 0.0,
+                "default bevel_gear must enclose positive volume"
+            );
+        }
+        _ => panic!("bevel_gear should produce a mesh"),
+    }
+}
+
 // ---- targeted shape checks -------------------------------------------------
 
 #[test]

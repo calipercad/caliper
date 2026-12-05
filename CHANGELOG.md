@@ -3,6 +3,20 @@
 All notable changes to Caliper are recorded here. Versions map to roadmap
 phases (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
+## [1.14.0] — Two new skills: bevel_gear + dovetail_box
+
+Built in parallel (isolated worktrees), shipped together. Built-in skills → 25.
+
+- **`bevel_gear`** — a straight-cut bevel (conical) gear: a toothed frustum tied
+  to `pitch_angle` (default 45° = a miter gear), with radial trapezoidal teeth
+  and a bore. A verified closed manifold (genus 1 with the default bore).
+  `bevel_gear [teeth=16] [module=2] [face_width=8] [pitch_angle=45] [bore=5]`.
+- **`dovetail_box`** — a flat-pack box whose four sides interlock at the corners
+  with finger joints, plus a base, laid out as 2D laser-cut panels on a `_cut`
+  layer. `dovetail_box [width=120] [depth=80] [height=60] [thickness=3] [fingers=4]`.
+- `std`-only, zero new deps. Examples: `examples/bevel-gear.cad`,
+  `examples/dovetail-box.cad`.
+
 ## [1.13.0] — Hollow sweep (profiles with a bore)
 
 - **`sweep` now honors the profile's holes** → real tubes/pipes, not solid rods.

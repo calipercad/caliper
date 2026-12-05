@@ -15,7 +15,9 @@ use crate::args::Args;
 use crate::error::Result;
 use crate::scene::Scene;
 
+pub mod bevel_gear;
 pub mod craft;
+pub mod dovetail;
 pub mod finger_box;
 pub mod gear;
 pub mod hardware;
@@ -58,6 +60,7 @@ impl SkillRegistry {
         r.register(Box::new(mechanical::RackSkill));
         r.register(Box::new(mechanical::PulleySkill));
         r.register(Box::new(mechanical::CamSkill));
+        r.register(Box::new(bevel_gear::BevelGearSkill));
         r.register(Box::new(maker::GridfinitySkill));
         r.register(Box::new(maker::EnclosureSkill));
         r.register(Box::new(maker::StandoffGridSkill));
@@ -72,6 +75,7 @@ impl SkillRegistry {
         r.register(Box::new(joinery::ShelfPinSkill));
         r.register(Box::new(joinery::DrawerSkill));
         r.register(Box::new(joinery::TSlotJointSkill));
+        r.register(Box::new(dovetail::DovetailBoxSkill));
         r
     }
 

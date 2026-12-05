@@ -314,7 +314,7 @@ each phase with its own design and checkpoint.
 
 ## Status
 
-**v1.13 — all shipped milestones tested end to end.** v1.0 completed the
+**v1.14 — all shipped milestones tested end to end.** v1.0 completed the
 original eight-phase roadmap (robust 2D geometry, text + layered cut/score/
 engrave export, 3D mesh CSG + shell, drafting & rendering, a parametric skill
 library, the AI copilot loop, interop, and the `plugin` surface + property tests
@@ -326,7 +326,8 @@ a **UX overhaul** (v1.7), the **Caliper rebrand + open-core licensing**
 (Apache-2.0 + CLA, v1.8), **loft** (v1.9), **non-convex fillets & chamfers**
 (v1.10), **PDF vector export + joinery skills** — 23 built-in skills (v1.11), and
 **sweep along a path** — pipes/moldings that follow a track, hollow when the
-profile has a bore (v1.12–1.13). See
+profile has a bore (v1.12–1.13), and two more skills — `bevel_gear` +
+`dovetail_box`, bringing the built-in library to **25** (v1.14). See
 [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md).
 
 Still zero-dependency, `std`-only. Candidate next steps: full 3D sweep paths,

@@ -1,0 +1,5 @@
+# A 16-tooth straight-cut bevel (miter) gear with a 5mm bore.
+skill bevel_gear teeth=16 module=2 pitch_angle=45 bore=5 name=gear
+render mode=hlr
+measure gear                 # closed, genus 1 (bore)
+export stl bevel-gear.stl name=gear

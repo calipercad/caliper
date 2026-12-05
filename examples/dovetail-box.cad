@@ -1,0 +1,4 @@
+# A flat-pack box with interlocking dovetail/finger corner joints, laser-ready.
+skill dovetail_box width=120 depth=80 height=60 thickness=3 fingers=4 name=box
+render
+export svg dovetail-box.svg name=box_cut

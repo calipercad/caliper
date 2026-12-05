@@ -387,6 +387,27 @@ example measuring genus 1.
 
 ---
 
+## Phase 25 — Two new skills ✅ (v1.14)
+
+**Objective.** Round out the skill library with the two deferred generators.
+
+**Delivered.** `bevel_gear` (a straight-cut bevel/conical gear — a toothed
+frustum tied to `pitch_angle`, radial trapezoidal teeth + bore; verified closed
+manifold) and `dovetail_box` (a flat-pack box with interlocking finger-jointed
+corners + base, as 2D laser panels). Built in parallel in isolated worktrees and
+integrated into one release — built-in skills now **25**. New modules
+`skills/bevel_gear.rs` + `skills/dovetail.rs`; examples `bevel-gear.cad`,
+`dovetail-box.cad`.
+
+**Scope.** `std`-only, zero crates. Bevel gear is a simplified straight-cut
+(toothed frustum), not a spherical-involute tooth — robustness over fidelity.
+
+**Checkpoint (met).** `all_skills_run_at_defaults` exercises both at defaults;
+`bevel_gear_is_closed_manifold` + dovetail in-module tests; `cargo +stable
+test/fmt/clippy` green (197 tests).
+
+---
+
 ## Phase 0 — Foundation ✅ (v0.1)
 
 **Delivered.** Geometry kernel (`Vec/Mat`, `Contour`/`Shape`, `Mesh`,
