@@ -842,19 +842,32 @@ impl Interpreter {
                 )))
             }
         };
-        let path = match &self.scene.resolve(Some(&path_name))?.geom {
-            Geometry::Shape(s) => s
-                .contours
-                .first()
-                .ok_or_else(|| {
-                    CadError::Geometry(format!("sweep path '{path_name}' has no contour"))
-                })?
-                .points
-                .clone(),
-            Geometry::Mesh(_) => {
-                return Err(CadError::Arg(format!(
-                    "sweep path '{path_name}' must be a 2D shape"
-                )))
+        // The path is either the literal `helix` (a generated 3D curve) or a 2D
+        // path entity, lifted to z=0. Both feed the 3D sweep kernel.
+        let path: Vec<Vec3> = if path_name == "helix" {
+            geom3d::helix(
+                args.f64_or("radius", 20.0)?,
+                args.f64_or("pitch", 8.0)?,
+                args.f64_or("turns", 5.0)?,
+                args.usize_or("seg", 48)?,
+            )?
+        } else {
+            match &self.scene.resolve(Some(&path_name))?.geom {
+                Geometry::Shape(s) => s
+                    .contours
+                    .first()
+                    .ok_or_else(|| {
+                        CadError::Geometry(format!("sweep path '{path_name}' has no contour"))
+                    })?
+                    .points
+                    .iter()
+                    .map(|p| Vec3::new(p.x, p.y, 0.0))
+                    .collect(),
+                Geometry::Mesh(_) => {
+                    return Err(CadError::Arg(format!(
+                        "sweep path '{path_name}' must be a 2D shape (or `helix`)"
+                    )))
+                }
             }
         };
         let mesh = geom3d::sweep(&profile, &path)?;

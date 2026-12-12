@@ -8,7 +8,12 @@
 
 use cad_core::geom2d::Shape;
 use cad_core::geom3d;
-use cad_core::math::Vec2;
+use cad_core::math::Vec3;
+
+// A planar (z=0) path point — sweep takes a 3D path; 2D paths lift to z=0.
+fn p3(x: f64, y: f64) -> Vec3 {
+    Vec3::new(x, y, 0.0)
+}
 
 /// An annulus: an outer disk of radius `ro` with a concentric bore of radius `ri`.
 fn annulus(ro: f64, ri: f64, seg: usize) -> Shape {
@@ -20,11 +25,7 @@ fn annulus(ro: f64, ri: f64, seg: usize) -> Shape {
 #[test]
 fn hollow_straight_tube_is_genus_1() {
     let (ro, ri, len) = (10.0, 6.0, 40.0);
-    let m = geom3d::sweep(
-        &annulus(ro, ri, 48),
-        &[Vec2::new(0.0, 0.0), Vec2::new(len, 0.0)],
-    )
-    .unwrap();
+    let m = geom3d::sweep(&annulus(ro, ri, 48), &[p3(0.0, 0.0), p3(len, 0.0)]).unwrap();
     assert!(m.is_closed_manifold(), "hollow tube is closed");
     assert_eq!(m.euler_characteristic(), 0, "genus 1 (one bore)");
     // A straight sweep is a prism of the annulus: volume = annulus_area * len.
@@ -41,11 +42,7 @@ fn hollow_straight_tube_is_genus_1() {
 fn hollow_bent_tube_is_genus_1() {
     let m = geom3d::sweep(
         &annulus(8.0, 5.0, 32),
-        &[
-            Vec2::new(0.0, 0.0),
-            Vec2::new(30.0, 0.0),
-            Vec2::new(30.0, 30.0),
-        ],
+        &[p3(0.0, 0.0), p3(30.0, 0.0), p3(30.0, 30.0)],
     )
     .unwrap();
     assert!(m.is_closed_manifold(), "bent hollow tube is closed");
@@ -55,11 +52,7 @@ fn hollow_bent_tube_is_genus_1() {
 
 #[test]
 fn solid_profile_still_genus_0() {
-    let m = geom3d::sweep(
-        &Shape::circle(5.0, 24),
-        &[Vec2::new(0.0, 0.0), Vec2::new(20.0, 0.0)],
-    )
-    .unwrap();
+    let m = geom3d::sweep(&Shape::circle(5.0, 24), &[p3(0.0, 0.0), p3(20.0, 0.0)]).unwrap();
     assert!(m.is_closed_manifold());
     assert_eq!(m.euler_characteristic(), 2, "no bore → genus 0");
 }

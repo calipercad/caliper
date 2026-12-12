@@ -408,6 +408,29 @@ test/fmt/clippy` green (197 tests).
 
 ---
 
+## Phase 26 — 3D sweep paths (helix) ✅ (v1.15)
+
+**Objective.** Let `sweep` follow a path out of the plane — springs, coils,
+threads, helical pipes.
+
+**Delivered.** `geom3d::sweep` now takes a 3D path (`&[Vec3]`) carried by a
+**rotation-minimizing (parallel-transport) frame** — a twist-free cross-section
+along an arbitrary space curve; a planar z=0 path reduces to the old behavior.
+New `geom3d::helix(radius, pitch, turns, seg)` + the script surface
+`sweep <profile> helix [radius=] [pitch=] [turns=] [seg=]`. Hole-aware (a bored
+profile → a hollow coil, genus 1). `examples/spring.cad`.
+
+**Scope.** `std`-only, zero crates. Helix is the exposed 3D path; arbitrary
+user-drawn 3D polylines (`path3`) are deferred (a first-class 3D-path entity is a
+~118-site `Geometry` refactor).
+
+**Checkpoint (met).** `crates/cad-core/tests/phase26.rs` — solid spring (genus 0),
+hollow spring (genus 1), low-pitch square coil stays a closed manifold (frame
+doesn't collapse), helix arg validation, scripted helix sweep; `cargo +stable
+test/fmt/clippy` green (202 tests); phase23/24 updated to the `&[Vec3]` signature.
+
+---
+
 ## Phase 0 — Foundation ✅ (v0.1)
 
 **Delivered.** Geometry kernel (`Vec/Mat`, `Contour`/`Shape`, `Mesh`,

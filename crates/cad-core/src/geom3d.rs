@@ -836,7 +836,7 @@ pub fn loft(profiles: &[&[Vec2]], zs: &[f64], seg: usize) -> Result<Mesh> {
 /// region of the profile (outer + its holes) is used; the path is **open** (two
 /// caps). Faceted — the path polyline is the tessellation; very tight bends where
 /// the miter self-intersects may show artifacts.
-pub fn sweep(profile: &Shape, path: &[Vec2]) -> Result<Mesh> {
+pub fn sweep(profile: &Shape, path: &[Vec3]) -> Result<Mesh> {
     if path.len() < 2 {
         return Err(CadError::Geometry(
             "sweep path needs at least 2 points".into(),
@@ -858,41 +858,64 @@ pub fn sweep(profile: &Shape, path: &[Vec2]) -> Result<Mesh> {
     let holes_slices: Vec<&[Vec2]> = region.holes.iter().map(|h| h.points.as_slice()).collect();
     let (ring, tris2d) = triangulate_with_holes(&region.outer.points, &holes_slices)?;
 
-    let dir = |a: Vec2, b: Vec2| -> Vec2 {
+    let dir = |a: Vec3, b: Vec3| -> Vec3 {
         let d = b - a;
         if d.len() < EPS {
-            Vec2::ZERO
+            Vec3::ZERO
         } else {
             d.normalized()
         }
     };
 
-    // One ring per station. Frame: averaged tangent at interior vertices, the
-    // single-segment tangent at the open ends; N = perp(T) in XY, B = +Z. The
-    // frame (N, B, T) is right-handed (N × B = T), matching the loft skin.
+    // Per-station unit tangent: averaged at interior vertices, single-segment at
+    // the open ends.
     let stations = path.len();
+    let tangents: Vec<Vec3> = (0..stations)
+        .map(|i| {
+            if i == 0 {
+                dir(path[0], path[1])
+            } else if i == stations - 1 {
+                dir(path[stations - 2], path[stations - 1])
+            } else {
+                let s = dir(path[i - 1], path[i]) + dir(path[i], path[i + 1]);
+                if s.len() < EPS {
+                    dir(path[i], path[i + 1])
+                } else {
+                    s.normalized()
+                }
+            }
+        })
+        .collect();
+
+    // Rotation-minimizing (parallel-transport) frame. Seed N0 ⊥ T0, then carry N
+    // forward by the minimal rotation T_{i-1}→T_i; the bitangent is T_i × N each
+    // station (right-handed N×B=T, matching the extrude/loft skin). A planar z=0
+    // path keeps N in XY and B ≈ ±Z — i.e. the original 2D behavior.
+    let t0 = tangents[0];
+    let seed = if t0.x.abs() <= t0.y.abs() && t0.x.abs() <= t0.z.abs() {
+        Vec3::new(1.0, 0.0, 0.0)
+    } else if t0.y.abs() <= t0.z.abs() {
+        Vec3::new(0.0, 1.0, 0.0)
+    } else {
+        Vec3::new(0.0, 0.0, 1.0)
+    };
+    let mut n = t0.cross(seed).normalized();
+
     let mut base: Vec<usize> = Vec::with_capacity(stations);
     let mut m = Mesh::new();
     for i in 0..stations {
-        let t = if i == 0 {
-            dir(path[0], path[1])
-        } else if i == stations - 1 {
-            dir(path[stations - 2], path[stations - 1])
-        } else {
-            let s = dir(path[i - 1], path[i]) + dir(path[i], path[i + 1]);
-            if s.len() < EPS {
-                dir(path[i], path[i + 1])
-            } else {
-                s.normalized()
+        if i > 0 {
+            let axis = tangents[i - 1].cross(tangents[i]);
+            if axis.len() > EPS {
+                let angle = tangents[i - 1].dot(tangents[i]).clamp(-1.0, 1.0).acos();
+                n = rotate_about(n, axis.normalized(), angle);
             }
-        };
-        let nrm = t.perp();
-        let n3 = Vec3::new(nrm.x, nrm.y, 0.0);
-        let b3 = Vec3::new(0.0, 0.0, 1.0);
-        let origin = Vec3::new(path[i].x, path[i].y, 0.0);
+        }
+        let b = tangents[i].cross(n).normalized();
+        let origin = path[i];
         base.push(m.verts.len());
         for &p in &ring {
-            m.verts.push(origin + n3 * p.x + b3 * p.y);
+            m.verts.push(origin + n * p.x + b * p.y);
         }
     }
 
@@ -926,6 +949,35 @@ pub fn sweep(profile: &Shape, path: &[Vec2]) -> Result<Mesh> {
         }
     }
     Ok(m)
+}
+
+/// Rodrigues rotation of `v` about a **unit** axis `k` by `angle` radians.
+fn rotate_about(v: Vec3, k: Vec3, angle: f64) -> Vec3 {
+    let (s, c) = angle.sin_cos();
+    v * c + k.cross(v) * s + k * (k.dot(v) * (1.0 - c))
+}
+
+/// A helical path (for [`sweep`]): a point every `seg` steps per turn, rising
+/// `pitch` per turn, for `turns` turns. `(r·cosθ, r·sinθ, pitch·θ/2π)`.
+pub fn helix(radius: f64, pitch: f64, turns: f64, seg: usize) -> Result<Vec<Vec3>> {
+    if radius <= EPS {
+        return Err(CadError::Geometry("helix radius must be positive".into()));
+    }
+    if turns <= EPS {
+        return Err(CadError::Geometry("helix turns must be positive".into()));
+    }
+    let seg = seg.max(3);
+    let steps = ((turns * seg as f64).ceil() as usize).max(2);
+    let mut pts = Vec::with_capacity(steps + 1);
+    for i in 0..=steps {
+        let theta = turns * TAU * (i as f64) / (steps as f64);
+        pts.push(Vec3::new(
+            radius * theta.cos(),
+            radius * theta.sin(),
+            pitch * theta / TAU,
+        ));
+    }
+    Ok(pts)
 }
 
 /// Signed area of a closed polygon (counter-clockwise positive), shoelace.

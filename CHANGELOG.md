@@ -3,6 +3,19 @@
 All notable changes to Caliper are recorded here. Versions map to roadmap
 phases (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
+## [1.15.0] — 3D sweep paths (helix)
+
+- **`sweep` is now 3D.** The path can leave the XY plane, carried by a
+  rotation-minimizing (parallel-transport) frame that keeps the cross-section
+  twist-free along the curve. Planar paths behave exactly as before.
+- **Helix generator:** `sweep <profile> helix [radius=20] [pitch=8] [turns=5]
+  [seg=]` sweeps along a helical path — springs, coils, threads, helical pipes.
+  A bored profile gives a hollow coil (genus 1); a solid one a genus-0 spring.
+- Kernel: `geom3d::sweep` takes `&[Vec3]`; new `geom3d::helix`. `std`-only, zero
+  new deps. Example: `examples/spring.cad`.
+- Arbitrary user-drawn 3D polylines remain a future item (a first-class 3D-path
+  entity is a large refactor; the helix covers the high-value cases).
+
 ## [1.14.0] — Two new skills: bevel_gear + dovetail_box
 
 Built in parallel (isolated worktrees), shipped together. Built-in skills → 25.

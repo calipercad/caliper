@@ -111,8 +111,9 @@ Caliper/                 workspace root (no package)
   functions: `extrude` (holed caps via keyhole bridging over `regions()`, welded
   to one shared vertex ring), `revolve`, `loft` (skin N arc-length-resampled,
   twist-aligned rings; shared caps → watertight), `sweep` (carry a `Shape`
-  profile along a 2D path — per-station mitered frame, loft-style skin, capped
-  ends; honors the profile's holes → hollow tubes, genus 1),
+  profile along a 3D path `&[Vec3]` with a rotation-minimizing parallel-transport
+  frame — loft-style skin, capped ends; honors the profile's holes → hollow
+  tubes, genus 1) and `helix` (its headline 3D path),
   `triangulate_with_holes`, `triangulate` (ear-clipping with a fan fallback).
 - **`geom3d::section`** — `section(mesh, axis, at)` slices a mesh by an
   axis-aligned plane: marching-triangles cut segments are welded on a grid and

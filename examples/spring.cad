@@ -1,0 +1,6 @@
+# A compression spring: sweep a round wire along a helix.
+circle 3 name=wire
+sweep wire helix radius=20 pitch=10 turns=5 name=spring
+render mode=hlr
+measure spring               # closed solid
+export stl spring.stl name=spring
