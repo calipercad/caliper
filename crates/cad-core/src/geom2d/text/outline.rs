@@ -407,13 +407,40 @@ fn parse_cmap6(b: &[u8], sub: usize) -> Result<HashMap<u32, u16>> {
 }
 
 fn parse_cmap12(b: &[u8], sub: usize) -> Result<HashMap<u32, u16>> {
+    // The group count comes straight from the (untrusted) font. Each group is 12
+    // bytes starting at sub+16, so a count that can't be backed by the buffer is
+    // corrupt/hostile — reject it up front rather than spin the loop until the
+    // per-read bounds check trips.
     let groups = u32_at(b, sub + 12)? as usize;
+    let avail = b.len().saturating_sub(sub + 16) / 12;
+    if groups > avail {
+        return Err(ferr("cmap format 12: group count exceeds table size"));
+    }
+
+    // Cap the cumulative codepoint span across all groups. A Unicode scalar never
+    // exceeds U+10FFFF, and a well-formed table enumerates each codepoint at most
+    // once, so the whole code space is a generous ceiling. Without this, a group
+    // claiming end = 0xFFFFFFFF (or thousands of groups each spanning the whole
+    // plane) would iterate billions of codepoints and exhaust memory.
+    const MAX_CODEPOINTS: u64 = 0x11_0000; // U+0000 ..= U+10FFFF
+    let mut budget: u64 = 0;
+
     let mut map = HashMap::new();
     for i in 0..groups {
         let g = sub + 16 + i * 12;
         let start = u32_at(b, g)?;
         let end = u32_at(b, g + 4)?;
         let start_gid = u32_at(b, g + 8)?;
+        // A group outside the Unicode range (or with end < start) is malformed.
+        if end < start || end > 0x10_FFFF {
+            return Err(ferr("cmap format 12: group range outside Unicode"));
+        }
+        budget += (end - start) as u64 + 1;
+        if budget > MAX_CODEPOINTS {
+            return Err(ferr(
+                "cmap format 12: group ranges span too many codepoints",
+            ));
+        }
         for (k, c) in (start..=end).enumerate() {
             let gid = (start_gid + k as u32) as u16;
             if gid != 0 {
@@ -483,4 +510,76 @@ pub fn outline_text(
     let mut shape = Shape::new(contours);
     shape.normalize_windings();
     Ok(shape)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Build a minimal `cmap` format-12 subtable (starting at offset 0) with the
+    /// given groups: `(startCharCode, endCharCode, startGlyphID)`.
+    fn cmap12(groups: &[(u32, u32, u32)]) -> Vec<u8> {
+        let be = |b: &mut Vec<u8>, v: u32| b.extend_from_slice(&v.to_be_bytes());
+        let mut b = Vec::new();
+        b.extend_from_slice(&12u16.to_be_bytes()); // format
+        b.extend_from_slice(&0u16.to_be_bytes()); // reserved
+        be(&mut b, 0); // length (unused by parser)
+        be(&mut b, 0); // language
+        be(&mut b, groups.len() as u32); // numGroups
+        for &(s, e, g) in groups {
+            be(&mut b, s);
+            be(&mut b, e);
+            be(&mut b, g);
+        }
+        b
+    }
+
+    #[test]
+    fn cmap12_rejects_absurd_group_span() {
+        // A single group claiming the whole u32 code space would, unbounded,
+        // iterate ~4 billion codepoints and exhaust memory. It must be rejected
+        // (or clamped) quickly instead — codepoints never exceed U+10FFFF.
+        let buf = cmap12(&[(0, 0xFFFF_FFFF, 1)]);
+        assert!(
+            parse_cmap12(&buf, 0).is_err(),
+            "a group spanning beyond Unicode must be rejected"
+        );
+    }
+
+    #[test]
+    fn cmap12_rejects_group_count_past_buffer() {
+        // numGroups is read from the font; a huge count with no backing data
+        // must be rejected up front, not looped until the per-read bounds check.
+        let mut buf = cmap12(&[(65, 90, 1)]); // one real group
+        buf[12..16].copy_from_slice(&0x0010_0000u32.to_be_bytes()); // claim ~1M groups
+        assert!(
+            parse_cmap12(&buf, 0).is_err(),
+            "a group count exceeding the table size must be rejected"
+        );
+    }
+
+    #[test]
+    fn cmap12_rejects_many_overlapping_full_ranges() {
+        // Each group is individually within Unicode, but thousands of them all
+        // spanning the whole plane would re-iterate billions of codepoints. The
+        // cumulative work must be bounded.
+        let groups: Vec<(u32, u32, u32)> = (0..20_000).map(|_| (0, 0x10_FFFF, 1)).collect();
+        let buf = cmap12(&groups);
+        assert!(
+            parse_cmap12(&buf, 0).is_err(),
+            "cumulative codepoint span across groups must be bounded"
+        );
+    }
+
+    #[test]
+    fn cmap12_accepts_valid_groups() {
+        // A normal multi-group table (ASCII letters + a supplementary-plane run)
+        // still parses correctly.
+        let buf = cmap12(&[(0x41, 0x5A, 1), (0x1_F600, 0x1_F60F, 100)]);
+        let map = parse_cmap12(&buf, 0).expect("valid format-12 table parses");
+        assert_eq!(map.get(&0x41).copied(), Some(1)); // 'A'
+        assert_eq!(map.get(&0x5A).copied(), Some(26)); // 'Z'
+        assert_eq!(map.get(&0x1_F600).copied(), Some(100));
+        assert_eq!(map.get(&0x1_F60F).copied(), Some(115));
+    }
 }

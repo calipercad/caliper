@@ -241,12 +241,8 @@ impl Mesh {
         let inv = 1.0 / grid;
         let mut map: HashMap<(i64, i64, i64), usize> = HashMap::new();
         for (i, &v) in self.verts.iter().enumerate() {
-            let k = (
-                ((v.x - bb.min.x) * inv).round() as i64,
-                ((v.y - bb.min.y) * inv).round() as i64,
-                ((v.z - bb.min.z) * inv).round() as i64,
-            );
-            let rep = *map.entry(k).or_insert(i);
+            // Quantize relative to the bbox min so the grid origin is stable.
+            let rep = *map.entry(snap_key(v - bb.min, inv)).or_insert(i);
             canon[i] = rep;
         }
         canon
@@ -733,17 +729,29 @@ fn point_in_tri_strict(p: Vec2, a: Vec2, b: Vec2, c: Vec2) -> bool {
 }
 
 /// Revolve a profile (list of XY points, X = radius ≥ 0, Y = height) around the
-/// Z axis to produce a solid of revolution (lathe). The profile's row edges are
-/// skinned through `seg` angular sectors with the seam welded (modular wrap), so
-/// the side surface is closed all the way round.
+/// Z axis to produce a solid of revolution. The profile's row edges are skinned
+/// through `seg` angular sectors with the seam welded (modular wrap), so the
+/// side surface is closed all the way round.
 ///
-/// A point on the axis (X = 0) is a **pole**: all its angular copies are one
-/// shared vertex, and the sector quad touching it collapses to a single fan
-/// triangle. A profile that starts and ends on the axis (the lathe case —
-/// `0 0 … 0 h`) therefore closes into a watertight solid: bottom-pole fan, side
-/// skin, top-pole fan. A profile that leaves both ends off the axis has open
-/// rims and is not a solid of revolution; that is reported by the closed-manifold
-/// guard rather than returned as an un-capped shell.
+/// Two profile shapes produce a watertight solid:
+///
+/// * **Lathe / cone** — the profile starts and/or ends **on the axis** (X = 0).
+///   An on-axis point is a **pole**: all its angular copies are one shared
+///   vertex, and the sector quad touching it collapses to a single fan triangle.
+///   A profile running `0 0 … 0 h` therefore closes as bottom-pole fan, side
+///   skin, top-pole fan.
+///
+/// * **Torus** — the profile is a **closed loop that does not touch the axis**
+///   (both endpoints off-axis). Here there is no pole to cap the rims, so the
+///   *minor loop* itself must close: the edge from the last row back to the
+///   first is skinned, yielding a genus-1 closed 2-manifold. An explicit
+///   duplicate closing point (first ≈ last) is dropped so that closing edge is
+///   not degenerate.
+///
+/// Any other profile (e.g. a single off-axis segment, or a chain with one open
+/// off-axis rim) is not a solid of revolution; it leaves an open rim and is
+/// reported by the closed-manifold guard rather than returned as an un-capped
+/// shell.
 pub fn revolve(profile: &[Vec2], seg: usize) -> Result<Mesh> {
     if profile.len() < 2 {
         return Err(CadError::Geometry(
@@ -756,12 +764,30 @@ pub fn revolve(profile: &[Vec2], seg: usize) -> Result<Mesh> {
         ));
     }
     let seg = seg.max(3);
-    let rows = profile.len();
+
+    // Drop an explicit duplicate closing point (first ≈ last) so a closed-loop
+    // profile's wrap edge isn't degenerate; the remaining rows are the loop.
+    let dup_close = profile.len() >= 3 && (profile[0] - profile[profile.len() - 1]).len() <= EPS;
+    let rows = if dup_close {
+        profile.len() - 1
+    } else {
+        profile.len()
+    };
+    if rows < 2 {
+        return Err(CadError::Geometry(
+            "revolve profile needs >= 2 distinct points".into(),
+        ));
+    }
+
+    // A closed-loop (torus) profile has no on-axis endpoint to cap either rim, so
+    // the minor loop must be skinned closed. A profile with an on-axis endpoint
+    // is a lathe/cone capped by that pole — no wrap.
+    let on_axis: Vec<bool> = (0..rows).map(|j| profile[j].x.abs() <= EPS).collect();
+    let closed_loop = !on_axis[0] && !on_axis[rows - 1];
     let mut m = Mesh::new();
 
     // One shared pole vertex per on-axis (x≈0) profile row; every sector reuses
     // it so the axis is a single welded seam, not `seg` coincident vertices.
-    let on_axis: Vec<bool> = profile.iter().map(|p| p.x.abs() <= EPS).collect();
     let mut pole = vec![0usize; rows];
     for j in 0..rows {
         if on_axis[j] {
@@ -787,14 +813,18 @@ pub fn revolve(profile: &[Vec2], seg: usize) -> Result<Mesh> {
     }
 
     // Skin each profile edge across every sector; a quad corner that lands on a
-    // pole collapses the quad to one triangle (drop the degenerate half).
+    // pole collapses the quad to one triangle (drop the degenerate half). When
+    // the profile is a closed loop, the final edge wraps row (rows-1) → row 0,
+    // closing the minor loop into a torus.
+    let minor_edges = if closed_loop { rows } else { rows - 1 };
     for i in 0..seg {
         let ni = (i + 1) % seg;
-        for j in 0..rows - 1 {
+        for j in 0..minor_edges {
+            let j1 = (j + 1) % rows;
             let a = vid[i][j];
             let b = vid[ni][j];
-            let c = vid[ni][j + 1];
-            let d = vid[i][j + 1];
+            let c = vid[ni][j1];
+            let d = vid[i][j1];
             if a != b {
                 m.tris.push([a, b, c]);
             }
@@ -1020,9 +1050,66 @@ pub fn sweep(profile: &Shape, path: &[Vec3]) -> Result<Mesh> {
 }
 
 /// Rodrigues rotation of `v` about a **unit** axis `k` by `angle` radians.
-fn rotate_about(v: Vec3, k: Vec3, angle: f64) -> Vec3 {
+/// Shared by `sweep`'s parallel-transport frame and `bevel`'s fillet planes.
+pub(crate) fn rotate_about(v: Vec3, k: Vec3, angle: f64) -> Vec3 {
     let (s, c) = angle.sin_cos();
     v * c + k.cross(v) * s + k * (k.dot(v) * (1.0 - c))
+}
+
+/// Quantize a point to an integer grid cell of side `1/inv` — the shared kernel
+/// of every coincident-vertex weld in the 3D kernel (`canonical_index_map`,
+/// [`weld`], and the CSG output stitcher). Callers pick `inv` from the model
+/// extent and, where a stable origin matters, pass `v` already offset.
+pub(crate) fn snap_key(v: Vec3, inv: f64) -> (i64, i64, i64) {
+    (
+        (v.x * inv).round() as i64,
+        (v.y * inv).round() as i64,
+        (v.z * inv).round() as i64,
+    )
+}
+
+/// Weld points within `grid` to unique representatives; returns the deduped
+/// points and a map from each input index to its representative. Shared by the
+/// bevel polytope builder and any generator needing a grid-snapped vertex set.
+pub(crate) fn weld(pts: &[Vec3], grid: f64) -> (Vec<Vec3>, Vec<usize>) {
+    use std::collections::HashMap;
+    let inv = 1.0 / grid;
+    let mut map: HashMap<(i64, i64, i64), usize> = HashMap::new();
+    let mut out: Vec<Vec3> = Vec::new();
+    let mut idx = vec![0usize; pts.len()];
+    for (i, &p) in pts.iter().enumerate() {
+        let rep = *map.entry(snap_key(p, inv)).or_insert_with(|| {
+            out.push(p);
+            out.len() - 1
+        });
+        idx[i] = rep;
+    }
+    (out, idx)
+}
+
+/// Distinct outward face planes of a mesh as `(unit normal, offset)` where a
+/// point `x` on the plane satisfies `normal · x = offset`. Deduped by a
+/// quantized key so coplanar triangles collapse to one plane. Shared by the CSG
+/// half-space clipper and the bevel convex-polytope builder (which wraps the
+/// tuples in its own oriented-plane type).
+pub(crate) fn face_planes(mesh: &Mesh) -> Vec<(Vec3, f64)> {
+    use std::collections::HashMap;
+    let mut seen: HashMap<(i64, i64, i64, i64), ()> = HashMap::new();
+    let mut out = Vec::new();
+    let q = |x: f64| (x * 1e4).round() as i64;
+    for t in &mesh.tris {
+        let (a, b, c) = (mesh.verts[t[0]], mesh.verts[t[1]], mesh.verts[t[2]]);
+        let nn = (b - a).cross(c - a);
+        if nn.len() < EPS {
+            continue;
+        }
+        let n = nn.normalized();
+        let w = n.dot(a);
+        if seen.insert((q(n.x), q(n.y), q(n.z), q(w)), ()).is_none() {
+            out.push((n, w));
+        }
+    }
+    out
 }
 
 /// A helical path (for [`sweep`]): a point every `seg` steps per turn, rising
