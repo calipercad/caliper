@@ -11,8 +11,8 @@
 class Caliper < Formula
   desc "Terminal-native, AI-assisted parametric CAD toolkit"
   homepage "https://github.com/calipercad/caliper"
-  url "https://github.com/calipercad/caliper/archive/refs/tags/v1.16.0.tar.gz"
-  sha256 "45c813d11dee4d7a9bfc8bbe7b600bd8a3756f788eb2b03efdbb0c38e4ab96bb"
+  url "https://github.com/calipercad/caliper/archive/refs/tags/v1.17.0.tar.gz"
+  sha256 "d8796f1d18b1f0639e44cd7ff290c87bc50e20c6c2d6313eb0662c8363ddf2df"
   license "Apache-2.0"
   head "https://github.com/calipercad/caliper.git", branch: "main"
 
