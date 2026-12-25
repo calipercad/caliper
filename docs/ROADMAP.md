@@ -17,7 +17,7 @@ foundation into a deeply feature-rich, AutoCAD-class terminal CAD toolkit.
 
 ## Status at a glance
 
-**🎉 v1.15 — 26 phases shipped. The eight foundational phases delivered v1.0; phases 9–26 continue beyond it, each its own checkpointed release.**
+**🎉 v1.16 — 27 phases shipped. The eight foundational phases delivered v1.0; phases 9–27 continue beyond it, each its own checkpointed release.**
 
 | Phase | Version | Theme | State |
 |---|---|---|---|
@@ -48,6 +48,7 @@ foundation into a deeply feature-rich, AutoCAD-class terminal CAD toolkit.
 | 24 | v1.13 | Hollow sweep (profiles with a bore) | ✅ complete |
 | 25 | v1.14 | Two new skills (`bevel_gear` + `dovetail_box`) | ✅ complete |
 | 26 | v1.15 | 3D sweep paths (helix) | ✅ complete |
+| 27 | v1.16 | Robustness & security hardening | ✅ complete |
 
 ---
 
@@ -55,12 +56,14 @@ foundation into a deeply feature-rich, AutoCAD-class terminal CAD toolkit.
 
 The eight-phase roadmap delivered a coherent v1.0. Growth continues as
 independent, checkpointed phases in the same spirit (std-only, text-first,
-every fix gets a test). Phases 9–26 are shipped — each detailed below — covering
+every fix gets a test). Phases 9–27 are shipped — each detailed below — covering
 parametric variables, offset/inset, measurement, assemblies & BOM, 3D edge
 fillet/chamfer (convex *and* non-convex), outline/stencil text, the constraint
 sketch solver, the UX overhaul, the Caliper rebrand & open-core licensing, loft,
-PDF vector export, the joinery + bevel_gear + dovetail_box skills, and sweep
-along a path (planar, hollow, and helical 3D). Further candidates:
+PDF vector export, the joinery + bevel_gear + dovetail_box skills, sweep along a
+path (planar, hollow, and helical 3D), and a robustness & security hardening pass
+(invalid solids now error; the gear and lathe generators produce watertight
+solids; the AI key is kept off the command line). Further candidates:
 spline/ellipse sketch geometry, arbitrary user-drawn 3D sweep paths (`path3`
 polylines, beyond today's `helix`), variable-radius 3D fillets, a relax-std-only
 polish phase (WASM/dylib plugin host, cargo-fuzz, 3MF), and a hosted **Caliper
@@ -443,6 +446,45 @@ user-drawn 3D polylines (`path3`) are deferred (a first-class 3D-path entity is 
 hollow spring (genus 1), low-pitch square coil stays a closed manifold (frame
 doesn't collapse), helix arg validation, scripted helix sweep; `cargo +stable
 test/fmt/clippy` green (202 tests); phase23/24 updated to the `&[Vec3]` signature.
+
+---
+
+## Phase 27 — Robustness & security hardening ✅ (v1.16)
+
+**Objective.** Close the gap between "works on clean input" and "safe on real
+input": make every bad-input path either produce a correct result or a clear
+error — never a silently-wrong or non-manifold "solid" — and get the API key off
+the process command line.
+
+**Delivered.**
+- **AI bridge.** The Anthropic key goes into a private `0600` curl `--config`
+  file (deleted on drop), never argv (`ps`/`/proc` exposure). `jq` is gone —
+  the reply is parsed by a small `std`-only JSON reader, and outgoing text is
+  JSON-escaped, so a prompt with a quote/newline no longer builds an invalid body.
+- **Solid generators.** `extrude`/`loft`/`sweep`/`revolve` run their output
+  through a closed-manifold guard: a self-intersecting, degenerate, or open
+  profile errors instead of yielding a broken solid.
+- **Triangulation.** The ear-clipper's stall fallback now keeps the ears already
+  clipped and fans only the remaining near-collinear sliver (it used to fan the
+  whole polygon and tear the cap) — this is what let dense involute gear flanks
+  triangulate correctly.
+- **Gear & lathe.** Fixed an involute-gear ±π angle-wraparound that self-touched a
+  tooth across the branch cut, and welded `revolve`'s on-axis points to single
+  pole vertices; both now extrude/revolve to watertight closed solids at every
+  size.
+- **2D offset.** A fold that insets past the feature width is detected and
+  dropped (its contract) rather than returned as self-intersecting junk.
+
+**Scope.** `std`-only, zero new deps. Found by auditing and empirically
+reproducing each silent-wrong claim; two audited items (off-origin CSG epsilon,
+solver non-convergence) did **not** reproduce as real bugs and were deliberately
+not "fixed."
+
+**Checkpoint (met).** `crates/cad-core/tests/phase27.rs` (CSG robustness —
+off-origin, oblique, sub-mm, inclusion–exclusion) and `phase28.rs` (bad-input
+hardening — degenerate/self-intersecting profiles error, valid concave profiles
+and all gear sizes stay manifold, offset fold dropped, revolve closes axis
+profiles); `cargo +stable test/fmt/clippy` green (237 tests); all 22 examples run.
 
 ---
 

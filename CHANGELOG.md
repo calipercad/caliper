@@ -3,6 +3,44 @@
 All notable changes to Caliper are recorded here. Versions map to roadmap
 phases (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
+## [1.16.0] — Robustness & security hardening
+
+Security and correctness hardening across the AI bridge and the solid kernel —
+no new surface, just making bad input and invalid output impossible to miss.
+
+- **AI key off the command line.** The Anthropic API key is written to a private
+  `0600` curl config file (deleted on drop) instead of curl's argv, where
+  `ps`/`/proc` exposed it on a multi-user host. The request body stays on stdin.
+- **No more `jq`.** The Messages API reply is parsed by a small `std`-only JSON
+  reader (full string-escape + surrogate handling); the AI bridge now needs only
+  `curl` at runtime. Outgoing message/system text is JSON-escaped (`json_string`),
+  fixing invalid request bodies when a prompt contained a quote or newline.
+- **Solid generators reject invalid solids.** `extrude`/`loft`/`sweep`/`revolve`
+  now error if they would produce a non-manifold mesh (a self-intersecting or
+  degenerate profile) instead of returning a broken "solid" that later corrupts a
+  boolean, a volume, or an STL export.
+- **Ear-clipper stall fixed.** A dense concave profile (an involute gear flank)
+  could clip down to a near-collinear sliver and stall; the fallback fanned the
+  *whole* polygon, tearing the cap. It now keeps the clipped ears and fans only
+  the remaining sliver, so the cap stays watertight.
+- **Involute gears are now valid solids.** A tooth straddling the ±π angle branch
+  cut placed its tip/root points on the far side of the gear (a self-touch);
+  tooth arcs are now interpolated along the short way. Gears extrude to closed
+  manifolds at every size.
+- **`revolve` is watertight.** On-axis profile points are welded to a single pole
+  vertex (not `seg` coincident copies), so a lathe profile (`0 0 … 0 h`) closes
+  into a valid closed solid; a negative radius or an open, off-axis profile errors
+  instead of returning an un-capped shell.
+- **2D offset fold dropped.** A concave inset that folds past the feature width
+  returned a self-intersecting contour; it is now detected and dropped, matching
+  the module's "inset too large → dropped" contract.
+- **No debug panic on malformed contours.** Region classification dropped a hole
+  with no containing shell via `debug_assert!(false)` — a panic in debug, a silent
+  inconsistency in release; it now drops it consistently, backstopped by the
+  manifold guard.
+- `std`-only, zero new deps. 237 tests (new: `phase27` CSG robustness, `phase28`
+  bad-input hardening).
+
 ## [1.15.0] — 3D sweep paths (helix)
 
 - **`sweep` is now 3D.** The path can leave the XY plane, carried by a
