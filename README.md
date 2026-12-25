@@ -315,7 +315,7 @@ each phase with its own design and checkpoint.
 
 ## Status
 
-**v1.16 — all shipped milestones tested end to end.** v1.0 completed the
+**v1.17 — all shipped milestones tested end to end.** v1.0 completed the
 original eight-phase roadmap (robust 2D geometry, text + layered cut/score/
 engrave export, 3D mesh CSG + shell, drafting & rendering, a parametric skill
 library, the AI copilot loop, interop, and the `plugin` surface + property tests
@@ -329,15 +329,17 @@ a **UX overhaul** (v1.7), the **Caliper rebrand + open-core licensing**
 **sweep along a path** — pipes/moldings that follow a track, hollow when the
 profile has a bore (v1.12–1.13), and two more skills — `bevel_gear` +
 `dovetail_box`, bringing the built-in library to **25** (v1.14), **3D sweep
-paths** — a `helix` for springs, coils & threads (v1.15), and a **robustness &
+paths** — a `helix` for springs, coils & threads (v1.15), a **robustness &
 security hardening** pass — invalid solids now error, the gear and lathe
 generators produce watertight solids, and the AI key is kept off the command
-line (v1.16). See [`docs/ROADMAP.md`](docs/ROADMAP.md) and
+line (v1.16), and a **browser playground** (try Caliper in-browser, no install,
+via WebAssembly) plus kernel **P2** — revolve tori, a font-parser DoS bound, and
+helper dedup (v1.17). See [`docs/ROADMAP.md`](docs/ROADMAP.md) and
 [`CHANGELOG.md`](CHANGELOG.md).
 
 Still zero-dependency, `std`-only. Candidate next steps: arbitrary user-drawn
 3D sweep paths (`path3` polylines, beyond today's `helix`), broader non-convex
-fillet/chamfer generality, and a hosted **Caliper Cloud** tier.
+fillet/chamfer generality, and richer booleans.
 
 ## Contributing
 
@@ -351,9 +353,9 @@ programs only at the edges (`curl`/`stty`). All PRs run `cargo test`,
 
 Caliper is **open core**. The code in this repository is licensed under the
 **Apache License 2.0** ([`LICENSE`](LICENSE)) — free to use, modify, self-host,
-and redistribute, including commercially. Premium and hosted features
-("Caliper Cloud", commercial editions) may be offered separately on top; the
-[CLA](CLA.md) is what makes that dual distribution possible. See
+and redistribute, including commercially. Separate commercial editions may be
+offered on top; the [CLA](CLA.md) is what makes that dual distribution possible.
+See
 [`LICENSING.md`](LICENSING.md) for the full model.
 
 > The licensing files are standard scaffolding, **not legal advice** — have a

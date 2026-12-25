@@ -17,7 +17,7 @@ foundation into a deeply feature-rich, AutoCAD-class terminal CAD toolkit.
 
 ## Status at a glance
 
-**🎉 v1.16 — 27 phases shipped. The eight foundational phases delivered v1.0; phases 9–27 continue beyond it, each its own checkpointed release.**
+**🎉 v1.17 — 28 phases shipped. The eight foundational phases delivered v1.0; phases 9–28 continue beyond it, each its own checkpointed release.**
 
 | Phase | Version | Theme | State |
 |---|---|---|---|
@@ -49,6 +49,7 @@ foundation into a deeply feature-rich, AutoCAD-class terminal CAD toolkit.
 | 25 | v1.14 | Two new skills (`bevel_gear` + `dovetail_box`) | ✅ complete |
 | 26 | v1.15 | 3D sweep paths (helix) | ✅ complete |
 | 27 | v1.16 | Robustness & security hardening | ✅ complete |
+| 28 | v1.17 | Browser playground (WASM) & kernel P2 | ✅ complete |
 
 ---
 
@@ -273,8 +274,8 @@ on top of an open-source core.
 moved to `~/.caliper/` with automatic fallback to a pre-existing `~/.cad-assist/`.
 Relicensed MIT → **Apache-2.0** (`LICENSE`, `NOTICE`) for its patent grant and
 trademark handling, and added a contributor `CLA.md`, `CONTRIBUTING.md`, and
-`LICENSING.md` describing the open-core model (free Apache-2.0 core; paid
-hosted/commercial "Caliper Cloud" on top). No kernel/geometry changes.
+`LICENSING.md` describing the open-core model (free Apache-2.0 core; separate
+commercial editions possible on top). No kernel/geometry changes.
 
 **Scope.** Brand + legal only; `std`-only, zero crates unchanged. Not legal
 advice — a lawyer reviews before a commercial launch. The GitHub org move
@@ -485,6 +486,39 @@ off-origin, oblique, sub-mm, inclusion–exclusion) and `phase28.rs` (bad-input
 hardening — degenerate/self-intersecting profiles error, valid concave profiles
 and all gear sizes stay manifold, offset fold dropped, revolve closes axis
 profiles); `cargo +stable test/fmt/clippy` green (237 tests); all 22 examples run.
+
+---
+
+## Phase 28 — Browser playground (WASM) & kernel P2 ✅ (v1.17)
+
+**Objective.** Make Caliper try-able with no install, and clear the remaining
+deferred kernel-robustness items.
+
+**Delivered.**
+- **Browser playground.** A new `crates/cad-wasm` *edge* crate compiles the
+  `std`-only kernel to `wasm32` and exposes a hand-written `extern "C"` ABI
+  (`cad_alloc`/`cad_run`/`cad_free`) — **no `wasm-bindgen`, zero third-party
+  deps**, keeping the whole stack pure. A static `web/` page (editor + Run +
+  preview) runs a `.cad` script and renders SVG (2D) or ASCII (3D), ready for
+  GitHub Pages. `cad-core` gained one `#[cfg(unix)]` gate so it builds for wasm;
+  native behavior is byte-identical, and CI now builds the wasm target.
+- **Revolve tori.** `revolve` wraps an explicitly-closed off-axis cross-section
+  into a genus-1 torus; closure is an explicit signal, and open or axis-pinching
+  profiles error rather than returning a broken solid. Lathe/cone unchanged.
+- **Font-parser DoS bound.** The TrueType `cmap` format-12 reader bounds group
+  count and cumulative codepoint span against malicious fonts.
+- **Stronger manifold guard.** The solid generators also require an even Euler
+  characteristic, independently rejecting odd-genus pinch meshes.
+- Kernel cleanup (deduped `rotate_about`/weld/`face_planes`); fixed a broken
+  `cad --help` reference example.
+
+**Scope.** `std`-only; the kernel/CLI keep zero third-party crates (the `cad-wasm`
+edge crate also has none). PRs #1 (playground) and #2 (kernel P2), each reviewed
+before merge.
+
+**Checkpoint (met).** `phase29.rs` (torus closed-manifold incl. CW/open/pinch
+boundary cases) + the cmap and `cad-wasm` tests; `cargo +stable test/fmt/clippy`
+green (251 tests); all 22 examples run; the playground verified in a browser.
 
 ---
 

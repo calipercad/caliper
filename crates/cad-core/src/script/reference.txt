@@ -11,7 +11,7 @@ VARIABLES & EXPRESSIONS (parametric designs)
   vars                   list current variables
   Any argument may be an expression. A token containing `$` is evaluated:
     $name                a variable's value           rect $w $w*2
-    ${ ... }             explicit braces / escape     rect ${40*2} ${w/4}
+    ${ ... }             explicit braces / escape     rect ${40*2} ${$w/4}
                          hatch; splices into text     export svg part_${w}.svg
   Operators  + - * / %  and  ^ (power);  parentheses;  unary minus.
   Functions  sin cos tan asin acos atan atan2 sqrt abs floor ceil round sign

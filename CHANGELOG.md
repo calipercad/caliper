@@ -3,6 +3,30 @@
 All notable changes to Caliper are recorded here. Versions map to roadmap
 phases (see [`docs/ROADMAP.md`](docs/ROADMAP.md)).
 
+## [1.17.0] — Browser playground & kernel P2
+
+- **Try Caliper in the browser.** A new `cad-wasm` edge crate compiles the
+  `std`-only kernel to WebAssembly, and a static `web/` playground runs a `.cad`
+  script and renders it (SVG for 2D, ASCII for 3D) with no install. The crate
+  keeps the zero-dependency rule — a hand-written `extern "C"` ABI, no
+  `wasm-bindgen`. (`cad-core` now `#[cfg(unix)]`-gates one unix-only call so it
+  compiles for `wasm32`; native behavior is byte-identical.)
+- **Revolve tori.** `revolve` closes an explicitly-closed cross-section that does
+  not touch the axis into a genus-1 torus. Closure is an explicit signal (a
+  repeated first point); lathe/cone profiles that touch the axis are unchanged,
+  and an open or axis-pinching profile now errors instead of returning a broken
+  solid.
+- **Font-parser DoS bound.** The TrueType `cmap` format-12 reader bounds the
+  group count and cumulative codepoint span, so a malicious font can't exhaust
+  memory.
+- **Stronger manifold guard.** `extrude`/`loft`/`sweep`/`revolve` now also require
+  an even Euler characteristic (χ = 2 − 2g), rejecting odd-genus pinch garbage the
+  edge-pairing check alone accepted.
+- Kernel cleanup: deduped shared helpers (`rotate_about`, grid vertex-weld,
+  `face_planes`). Fixed a broken `cad --help` language-reference example
+  (`${w/4}` → `${$w/4}`).
+- `std`-only, zero new deps in the kernel. 251 tests.
+
 ## [1.16.0] — Robustness & security hardening
 
 Security and correctness hardening across the AI bridge and the solid kernel —
