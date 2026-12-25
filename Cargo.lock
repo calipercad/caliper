@@ -12,3 +12,10 @@ dependencies = [
 [[package]]
 name = "cad-core"
 version = "1.16.0"
+
+[[package]]
+name = "cad-wasm"
+version = "1.16.0"
+dependencies = [
+ "cad-core",
+]

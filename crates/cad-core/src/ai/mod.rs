@@ -26,6 +26,10 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
+// Unix-only: owner-only (`0600`) perms on the key-bearing curl config file. The
+// kernel is std-only and portable (e.g. wasm32), where this extension trait and
+// `OpenOptions::mode` do not exist — gated so non-unix targets still compile.
+#[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -179,11 +183,12 @@ impl CurlConfig {
         let path = std::env::temp_dir().join(name);
 
         // `create_new` (O_EXCL) refuses to follow or clobber an existing path,
-        // and `mode(0o600)` keeps it owner-only from creation.
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
+        // and `mode(0o600)` keeps it owner-only from creation (unix only).
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        opts.mode(0o600);
+        let mut file = opts
             .open(&path)
             .map_err(|e| CadError::Ai(format!("failed to create curl config: {e}")))?;
         // From here on the file exists; bind the guard so any early return deletes it.
