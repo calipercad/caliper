@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Caliper — terminal-native parametric CAD in pure Rust">
+  <defs>
+    <style>
+      .mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+      .sans { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    </style>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c0e12"/>
+      <stop offset="1" stop-color="#11141b"/>
+    </linearGradient>
+    <linearGradient id="gearStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6fd3c6"/>
+      <stop offset="1" stop-color="#e8b765"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="#1a1f29" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- background -->
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#grid)" opacity="0.5"/>
+  <rect x="8" y="8" width="1264" height="624" rx="20" fill="none" stroke="#242a33" stroke-width="2"/>
+  <!-- accent top rule -->
+  <rect x="0" y="0" width="1280" height="5" fill="#e8b765"/>
+
+  <!-- ===== gear visual (right) ===== -->
+  <g opacity="0.96">
+    <!-- outer pitch circle (dashed, drafting cue) -->
+    <circle cx="1030" cy="300" r="168" fill="none" stroke="#6fd3c6" stroke-width="1.5" stroke-dasharray="3 9" opacity="0.5"/>
+    <!-- gear body -->
+    <path d="M 1149.2 285.9 L 1179.8 291.8 L 1179.8 308.2 L 1149.2 314.1 L 1145.5 332.6 L 1171.5 349.7 L 1165.2 364.9 L 1134.7 358.6 L 1124.2 374.3 L 1141.7 400.1 L 1130.1 411.7 L 1104.3 394.2 L 1088.6 404.7 L 1094.9 435.2 L 1079.7 441.5 L 1062.6 415.5 L 1044.1 419.2 L 1038.2 449.8 L 1021.8 449.8 L 1015.9 419.2 L 997.4 415.5 L 980.3 441.5 L 965.1 435.2 L 971.4 404.7 L 955.7 394.2 L 929.9 411.7 L 918.3 400.1 L 935.8 374.3 L 925.3 358.6 L 894.8 364.9 L 888.5 349.7 L 914.5 332.6 L 910.8 314.1 L 880.2 308.2 L 880.2 291.8 L 910.8 285.9 L 914.5 267.4 L 888.5 250.3 L 894.8 235.1 L 925.3 241.4 L 935.8 225.7 L 918.3 199.9 L 929.9 188.3 L 955.7 205.8 L 971.4 195.3 L 965.1 164.8 L 980.3 158.5 L 997.4 184.5 L 1015.9 180.8 L 1021.8 150.2 L 1038.2 150.2 L 1044.1 180.8 L 1062.6 184.5 L 1079.7 158.5 L 1094.9 164.8 L 1088.6 195.3 L 1104.3 205.8 L 1130.1 188.3 L 1141.7 199.9 L 1124.2 225.7 L 1134.7 241.4 L 1165.2 235.1 L 1171.5 250.3 L 1145.5 267.4 Z"
+      fill="none" stroke="url(#gearStroke)" stroke-width="3.5" stroke-linejoin="round"/>
+    <!-- bore -->
+    <circle cx="1030" cy="300" r="42" fill="none" stroke="url(#gearStroke)" stroke-width="3.5"/>
+    <!-- center crosshair -->
+    <path d="M1030 286 V314 M1016 300 H1044" stroke="#e8b765" stroke-width="1.5" opacity="0.8"/>
+  </g>
+
+  <!-- ===== caliper mark (top-left) ===== -->
+  <g transform="translate(96 104) scale(1.35)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 11 L14 47" stroke="#e7eaf0" stroke-width="5.5"/>
+    <path d="M32 11 L50 47" stroke="#e7eaf0" stroke-width="5.5"/>
+    <path d="M14 47 V55 M50 47 V55 M13 55 H51" stroke="#e8b765" stroke-width="2.6"/>
+    <circle cx="32" cy="11" r="5.5" fill="#e8b765" stroke="none"/>
+  </g>
+
+  <!-- ===== wordmark + pitch (left) ===== -->
+  <text x="188" y="162" class="mono" font-size="34" font-weight="700" fill="#e7eaf0">caliper<tspan fill="#e8b765">.cad</tspan></text>
+
+  <text x="96" y="296" class="sans" font-size="76" font-weight="800" fill="#e7eaf0" letter-spacing="-1.5">Terminal-native</text>
+  <text x="96" y="378" class="sans" font-size="76" font-weight="800" fill="#e7eaf0" letter-spacing="-1.5">parametric <tspan fill="#e8b765">CAD</tspan></text>
+
+  <text x="98" y="446" class="sans" font-size="27" fill="#9aa4b2">AI-assisted · pure Rust · your design is a <tspan class="mono" fill="#6fd3c6">.cad</tspan> script</text>
+
+  <!-- ===== chips ===== -->
+  <g class="mono" font-size="18" fill="#9aa4b2">
+    <g>
+      <rect x="96"  y="500" width="196" height="44" rx="22" fill="#13161c" stroke="#242a33"/>
+      <text x="194" y="528" text-anchor="middle">0 cargo deps</text>
+    </g>
+    <g>
+      <rect x="308" y="500" width="150" height="44" rx="22" fill="#13161c" stroke="#242a33"/>
+      <text x="383" y="528" text-anchor="middle">std-only</text>
+    </g>
+    <g>
+      <rect x="474" y="500" width="150" height="44" rx="22" fill="#13161c" stroke="#242a33"/>
+      <text x="549" y="528" text-anchor="middle">237 tests</text>
+    </g>
+    <g>
+      <rect x="640" y="500" width="172" height="44" rx="22" fill="#13161c" stroke="#242a33"/>
+      <text x="726" y="528" text-anchor="middle">Apache-2.0</text>
+    </g>
+  </g>
+
+  <!-- footer url -->
+  <text x="96" y="596" class="mono" font-size="19" fill="#6fd3c6">github.com/calipercad/caliper</text>
+</svg>
