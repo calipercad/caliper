@@ -62,37 +62,37 @@ const runBtn = $("run");
 const preview = $("preview");
 const status = $("status");
 
+// (Re-)instantiate a fresh wasm module into `wasm`. Used on first load and to
+// recover after a trap. instantiateStreaming needs the right MIME type; fall
+// back to a plain ArrayBuffer instantiate if it's rejected.
+async function loadWasm() {
+  try {
+    const { instance } = await WebAssembly.instantiateStreaming(fetch("./caliper.wasm"), {});
+    wasm = instance.exports;
+  } catch {
+    const bytes = await (await fetch("./caliper.wasm")).arrayBuffer();
+    const { instance } = await WebAssembly.instantiate(bytes, {});
+    wasm = instance.exports;
+  }
+}
+
 async function init() {
   try {
-    const resp = fetch("./caliper.wasm");
-    const { instance } = await WebAssembly.instantiateStreaming(resp, {});
-    wasm = instance.exports;
+    await loadWasm();
     runBtn.disabled = false;
     runBtn.textContent = "Run ▶";
     setStatus("kernel loaded", null);
     // Auto-run the first example so the page is never blank.
     loadExample("gear");
-    runScript();
-  } catch (err) {
-    // instantiateStreaming needs the right MIME type; fall back to ArrayBuffer.
-    try {
-      const bytes = await (await fetch("./caliper.wasm")).arrayBuffer();
-      const { instance } = await WebAssembly.instantiate(bytes, {});
-      wasm = instance.exports;
-      runBtn.disabled = false;
-      runBtn.textContent = "Run ▶";
-      setStatus("kernel loaded", null);
-      loadExample("gear");
-      runScript();
-    } catch (e2) {
-      runBtn.textContent = "kernel failed to load";
-      showError(
-        "Could not load caliper.wasm.\n\n" +
-          "Serve this folder over HTTP (file:// will not work):\n" +
-          "  python3 -m http.server -d web 8000\n\n" +
-          String(e2)
-      );
-    }
+    await runScript();
+  } catch (e) {
+    runBtn.textContent = "kernel failed to load";
+    showError(
+      "Could not load caliper.wasm.\n\n" +
+        "Serve this folder over HTTP (file:// will not work):\n" +
+        "  python3 -m http.server -d web 8000\n\n" +
+        String(e)
+    );
   }
 }
 
@@ -118,10 +118,38 @@ function callRun(script) {
   return { kind, body };
 }
 
-function runScript() {
+async function runScript() {
   if (!wasm) return;
   const t0 = performance.now();
-  const { kind, body } = callRun(editor.value);
+
+  let result;
+  try {
+    result = callRun(editor.value);
+  } catch (err) {
+    // A wasm trap (e.g. a kernel panic — which *aborts* on wasm32, see
+    // cad-wasm's cad_run docs) throws a RuntimeError and poisons the instance:
+    // every later call would also trap. Show it and re-instantiate a fresh
+    // module so one bad script can't brick the page.
+    setStatus("kernel trapped — restarting", "error");
+    showError(
+      "The kernel hit an unrecoverable error on that script and had to be " +
+        "restarted.\n(A panic aborts/traps the wasm instance; it can't be " +
+        "caught on wasm32.)\n\nYour script is unchanged — tweak it and Run " +
+        "again.\n\n" +
+        String(err)
+    );
+    runBtn.disabled = true;
+    try {
+      await loadWasm();
+    } catch (e) {
+      showError("Could not restart the kernel. Reload the page.\n\n" + String(e));
+    } finally {
+      runBtn.disabled = false;
+    }
+    return;
+  }
+
+  const { kind, body } = result;
   const ms = (performance.now() - t0).toFixed(1);
 
   if (kind === KIND.SVG) {
@@ -137,15 +165,23 @@ function runScript() {
 }
 
 function renderSvg(svg) {
-  // Strip the XML prolog so the markup is valid inline HTML.
+  // The SVG comes from cad-core's exporter (export::svg), which is the trusted
+  // output boundary: it XML-escapes every user string and emits no <text>, so
+  // script names can't inject markup. Even so, parse it as a standalone SVG
+  // document rather than assigning innerHTML — that avoids the innerHTML sink
+  // entirely (no inline-handler/script execution on insertion) and keeps this
+  // robust if the exporter ever grows a <text>/label path.
   const clean = svg.replace(/<\?xml[^>]*\?>\s*/i, "");
-  preview.innerHTML = clean;
-  const el = preview.querySelector("svg");
-  if (el) {
-    // Let CSS size it to the pane; keep the mm viewBox for correct proportions.
-    el.removeAttribute("width");
-    el.removeAttribute("height");
+  const doc = new DOMParser().parseFromString(clean, "image/svg+xml");
+  const el = doc.querySelector("svg");
+  if (!el || doc.querySelector("parsererror")) {
+    showError("Could not parse the rendered SVG.");
+    return;
   }
+  // Let CSS size it to the pane; keep the mm viewBox for correct proportions.
+  el.removeAttribute("width");
+  el.removeAttribute("height");
+  preview.replaceChildren(document.importNode(el, true));
 }
 
 function renderText(text) {

@@ -19,6 +19,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
 
       - name: Cache cargo
         uses: actions/cache@v4
@@ -37,6 +38,9 @@ jobs:
 
       - name: Build
         run: cargo build --workspace
+
+      - name: Build wasm edge (keeps the browser playground buildable)
+        run: cargo build -p cad-wasm --target wasm32-unknown-unknown --release
 
       - name: Test
         run: cargo test --workspace
