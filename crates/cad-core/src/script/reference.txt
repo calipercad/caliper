@@ -151,7 +151,7 @@ FILES & AI
   ai <describe it>       Claude copilot: generate → run → inspect → repair loop
   ai edit "<change>"     refine the current scene
   ai fix                 repair the previous AI attempt
-  (needs ANTHROPIC_API_KEY; model via CAD_AI_MODEL; host via ANTHROPIC_BASE_URL; uses curl + jq)
+  (needs ANTHROPIC_API_KEY; model via CAD_AI_MODEL; host via ANTHROPIC_BASE_URL; uses curl)
 
 EXAMPLE
   units mm

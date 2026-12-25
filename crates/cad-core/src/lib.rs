@@ -13,7 +13,7 @@
 //! - [`skills`] — parametric generators (the extensible design library)
 //! - [`export`] — SVG/DXF/G-code/STL/OBJ writers
 //! - [`render`] — braille terminal previews
-//! - [`ai`] — natural-language → script bridge (via `curl`/`jq`)
+//! - [`ai`] — natural-language → script bridge (via `curl`)
 //! - [`script`] — the command language and [`script::Interpreter`]
 //!
 //! ```no_run

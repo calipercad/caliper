@@ -3,7 +3,7 @@
 # Lives in the tap repo calipercad/homebrew-caliper (as Formula/caliper.rb);
 # a copy is kept here for reference and to bump on each release. Caliper builds
 # from source with only a Rust toolchain (the kernel is dependency-free; the `ai`
-# command shells out to `curl` + `jq` at runtime, both already present on macOS).
+# command shells out to `curl` at runtime, already present on macOS).
 #
 # Install:  brew tap calipercad/caliper && brew trust calipercad/caliper
 #           brew install caliper

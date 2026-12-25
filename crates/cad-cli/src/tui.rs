@@ -4,7 +4,7 @@
 //! `cad tui` — a full-screen, live-preview interactive mode.
 //!
 //! Zero crates: raw mode is toggled by shelling `stty` (an external program at
-//! the edge, like `curl`/`jq`), and the screen is drawn with ANSI escapes. A
+//! the edge, like `curl`), and the screen is drawn with ANSI escapes. A
 //! [`RawGuard`] restores the terminal (saved `stty` settings, cursor, main
 //! screen) on `Drop`, so even a panic leaves a usable terminal.
 //!

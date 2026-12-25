@@ -24,7 +24,7 @@ be asked to find another way:
 
 - **The kernel (`crates/cad-core`) is `std`-only — zero third-party crates.**
   The CLI (`crates/cad-cli`) is zero-crate too. External *programs* are allowed
-  only "at the edges" (`curl`/`jq` for the AI transport, `stty` for the TUI).
+  only "at the edges" (`curl` for the AI transport, `stty` for the TUI).
 - **Everything is text.** A design is a `.cad` script — scriptable, diffable,
   reproducible. New features should keep that property.
 - **Geometry is exact where it can be.** Prefer integer-exact / robust

@@ -11,9 +11,9 @@ before making architectural changes, and update it when the model changes.
    in-tree implementation is small enough (it usually is — triangulation,
    matrices, braille rasterisation, JSON string escaping all fit in a few dozen
    lines). External *programs* are acceptable at the edges where reimplementing
-   them would be irresponsible: `curl`/`jq` for the AI bridge (TLS/JSON) and
-   `stty` for the TUI's raw mode — so even the `cad-cli` binary carries zero
-   cargo dependencies.
+   them would be irresponsible: `curl` for the AI bridge (TLS) and `stty` for
+   the TUI's raw mode — the JSON reply is parsed by a small in-process reader —
+   so even the `cad-cli` binary carries zero cargo dependencies.
 2. **Text is the interface.** Every capability is reachable from the line-based
    language, so it is scriptable, diffable, and reproducible. GUIs, if they ever
    come, are clients of the same core.
@@ -56,7 +56,7 @@ Caliper/                 workspace root (no package)
 │   │       ├── export/         svg, dxf, stl (ascii+binary), obj, gcode writers
 │   │       ├── import/          svg, dxf, stl readers (round-trip own output)
 │   │       ├── render/         Braille/half-block canvases, wire/HLR/shade, views
-│   │       ├── ai/             copilot: Transport trait + curl/jq + agent loop
+│   │       ├── ai/             copilot: Transport trait + curl + JSON reader + agent loop
 │   │       ├── script/         tokenizer, Interpreter, reference.txt
 │   │       └── lib.rs          module wiring + tests
 │   └── cad-cli/            the `cad` binary
