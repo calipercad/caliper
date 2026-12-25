@@ -11,7 +11,7 @@
 //! 2-manifolds (primitives and extrusions are); non-manifold input returns a
 //! clean error rather than emitting junk.
 
-use super::Mesh;
+use super::{face_planes, snap_key, Mesh};
 use crate::error::{CadError, Result};
 use crate::math::{Vec3, EPS};
 use std::collections::HashMap;
@@ -285,18 +285,11 @@ fn polygons_to_mesh(polys: &[Polygon]) -> Mesh {
     let ext = (hi.x - lo.x).max(hi.y - lo.y).max(hi.z - lo.z).max(1.0);
     let grid = (ext * 1e-6).max(1e-9);
     let inv = 1.0 / grid;
-    let key = |v: Vec3| -> (i64, i64, i64) {
-        (
-            (v.x * inv).round() as i64,
-            (v.y * inv).round() as i64,
-            (v.z * inv).round() as i64,
-        )
-    };
 
     let mut map: HashMap<(i64, i64, i64), usize> = HashMap::new();
     let mut mesh = Mesh::new();
     let index = |mesh: &mut Mesh, map: &mut HashMap<(i64, i64, i64), usize>, v: Vec3| -> usize {
-        *map.entry(key(v)).or_insert_with(|| {
+        *map.entry(snap_key(v, inv)).or_insert_with(|| {
             mesh.verts.push(v);
             mesh.verts.len() - 1
         })
@@ -414,26 +407,6 @@ pub fn shell(mesh: &Mesh, t: f64) -> Result<Mesh> {
         ));
     }
     Ok(result)
-}
-
-/// Distinct outward face planes of a mesh (deduped by a quantized key).
-fn face_planes(mesh: &Mesh) -> Vec<(Vec3, f64)> {
-    let mut seen: HashMap<(i64, i64, i64, i64), ()> = HashMap::new();
-    let mut out = Vec::new();
-    let q = |x: f64| (x * 1e4).round() as i64;
-    for t in &mesh.tris {
-        let (a, b, c) = (mesh.verts[t[0]], mesh.verts[t[1]], mesh.verts[t[2]]);
-        let nn = (b - a).cross(c - a);
-        if nn.len() < EPS {
-            continue;
-        }
-        let n = nn.normalized();
-        let w = n.dot(a);
-        if seen.insert((q(n.x), q(n.y), q(n.z), q(w)), ()).is_none() {
-            out.push((n, w));
-        }
-    }
-    out
 }
 
 /// A large oriented box solid covering the half-space `normal · x ≤ w`, so

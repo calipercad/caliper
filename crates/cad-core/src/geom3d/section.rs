@@ -102,6 +102,8 @@ fn chain(segs: Vec<(Vec2, Vec2)>) -> Result<Shape> {
         }
     }
     let ext = (hi.x - lo.x).max(hi.y - lo.y).max(1.0);
+    // The 2D (Vec2) counterpart of the shared 3D `super::snap_key`/`super::weld`:
+    // a finer grid (1e-7) for in-plane slice points, kept local to this planar pass.
     let grid = ext * 1e-7;
     let key =
         |p: Vec2| -> (i64, i64) { ((p.x / grid).round() as i64, (p.y / grid).round() as i64) };

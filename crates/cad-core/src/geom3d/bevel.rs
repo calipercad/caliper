@@ -28,7 +28,7 @@
 //! rejected with a clean error.
 
 use super::section::{self, Axis};
-use super::{extrude, Mesh};
+use super::{extrude, rotate_about, weld, Mesh};
 use crate::error::{CadError, Result};
 use crate::math::{Mat4, Vec3, EPS};
 
@@ -89,8 +89,8 @@ pub fn fillet(mesh: &Mesh, radius: f64, seg: usize, angle_deg: f64) -> Result<Me
                 (eb.n1.cross(eb.e) * (-radius) + eb.e.cross(eb.n0) * (-radius)) * (1.0 / det);
             let c = eb.p + delta;
             let total = eb.n0.dot(eb.n1).clamp(-1.0, 1.0).acos();
-            let axis = if rotate(eb.n0, eb.e, total).dot(eb.n1)
-                >= rotate(eb.n0, eb.e * -1.0, total).dot(eb.n1)
+            let axis = if rotate_about(eb.n0, eb.e, total).dot(eb.n1)
+                >= rotate_about(eb.n0, eb.e * -1.0, total).dot(eb.n1)
             {
                 eb.e
             } else {
@@ -98,7 +98,7 @@ pub fn fillet(mesh: &Mesh, radius: f64, seg: usize, angle_deg: f64) -> Result<Me
             };
             for j in 1..=seg {
                 let theta = total * (j as f64) / (seg as f64 + 1.0);
-                let n = rotate(eb.n0, axis, theta);
+                let n = rotate_about(eb.n0, axis, theta);
                 planes.push(Plane {
                     n,
                     w: n.dot(c) + radius,
@@ -181,25 +181,13 @@ fn bevel(
     }
 }
 
-/// Distinct outward face planes of the mesh (deduped by quantized normal+offset).
+/// The mesh's distinct outward face planes as oriented half-spaces `n·x ≤ w`.
+/// Wraps the shared [`super::face_planes`] tuples in this module's [`Plane`].
 fn face_planes(mesh: &Mesh) -> Vec<Plane> {
-    use std::collections::HashMap;
-    let mut seen: HashMap<(i64, i64, i64, i64), ()> = HashMap::new();
-    let mut out = Vec::new();
-    let q = |x: f64| (x * 1e4).round() as i64;
-    for t in &mesh.tris {
-        let (a, b, c) = (mesh.verts[t[0]], mesh.verts[t[1]], mesh.verts[t[2]]);
-        let nn = (b - a).cross(c - a);
-        if nn.len() < EPS {
-            continue;
-        }
-        let n = nn.normalized();
-        let w = n.dot(a);
-        if seen.insert((q(n.x), q(n.y), q(n.z), q(w)), ()).is_none() {
-            out.push(Plane { n, w });
-        }
-    }
-    out
+    super::face_planes(mesh)
+        .into_iter()
+        .map(|(n, w)| Plane { n, w })
+        .collect()
 }
 
 /// Convex ⇔ every vertex is inside (or on) every face plane.
@@ -287,37 +275,9 @@ fn three_plane(a: &Plane, b: &Plane, c: &Plane) -> Option<Vec3> {
     Some(x)
 }
 
-/// Weld points within `grid` to unique representatives; returns (points, map).
-fn weld(pts: &[Vec3], grid: f64) -> (Vec<Vec3>, Vec<usize>) {
-    use std::collections::HashMap;
-    let inv = 1.0 / grid;
-    let mut map: HashMap<(i64, i64, i64), usize> = HashMap::new();
-    let mut out: Vec<Vec3> = Vec::new();
-    let mut idx = vec![0usize; pts.len()];
-    for (i, &p) in pts.iter().enumerate() {
-        let key = (
-            (p.x * inv).round() as i64,
-            (p.y * inv).round() as i64,
-            (p.z * inv).round() as i64,
-        );
-        let rep = *map.entry(key).or_insert_with(|| {
-            out.push(p);
-            out.len() - 1
-        });
-        idx[i] = rep;
-    }
-    (out, idx)
-}
-
 fn extent(mesh: &Mesh) -> f64 {
     let s = mesh.bbox().size();
     s.x.max(s.y).max(s.z).max(1.0)
-}
-
-/// Rodrigues rotation of `v` about unit axis `k` by `theta`.
-fn rotate(v: Vec3, k: Vec3, theta: f64) -> Vec3 {
-    let (s, c) = theta.sin_cos();
-    v * c + k.cross(v) * s + k * (k.dot(v) * (1.0 - c))
 }
 
 /// A sharp convex edge and the two faces meeting at it.
