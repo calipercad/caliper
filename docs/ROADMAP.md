@@ -17,7 +17,7 @@ foundation into a deeply feature-rich, AutoCAD-class terminal CAD toolkit.
 
 ## Status at a glance
 
-**🎉 v1.0 released — all eight foundational phases complete. Now building beyond.**
+**🎉 v1.15 — 26 phases shipped. The eight foundational phases delivered v1.0; phases 9–26 continue beyond it, each its own checkpointed release.**
 
 | Phase | Version | Theme | State |
 |---|---|---|---|
@@ -39,6 +39,15 @@ foundation into a deeply feature-rich, AutoCAD-class terminal CAD toolkit.
 | 15 | v1.5 | 2D constraint sketch solver | ✅ complete |
 | 16 | v1.6 | Sketch arcs, circles & curve constraints | ✅ complete |
 | 17 | v1.7 | UX: templates, quieter AI, friendly REPL, live TUI | ✅ complete |
+| 18 | v1.8 | Caliper: open-core licensing & brand | ✅ complete |
+| 19 | v1.9 | Loft | ✅ complete |
+| 20 | v1.10 | Non-convex fillets & chamfers | ✅ complete |
+| 21 | v1.11 | PDF vector export | ✅ complete |
+| 22 | v1.11 | Joinery skills (`shelf_pin`, `drawer`, `tslot_joint`) | ✅ complete |
+| 23 | v1.12 | Sweep along a path | ✅ complete |
+| 24 | v1.13 | Hollow sweep (profiles with a bore) | ✅ complete |
+| 25 | v1.14 | Two new skills (`bevel_gear` + `dovetail_box`) | ✅ complete |
+| 26 | v1.15 | 3D sweep paths (helix) | ✅ complete |
 
 ---
 
@@ -46,10 +55,16 @@ foundation into a deeply feature-rich, AutoCAD-class terminal CAD toolkit.
 
 The eight-phase roadmap delivered a coherent v1.0. Growth continues as
 independent, checkpointed phases in the same spirit (std-only, text-first,
-every fix gets a test). Phases 9–12 are shipped, below; further candidates
-include loft & sweep-along-path, PDF vector export, variable-radius / concave 3D
-fillets, spline/ellipse sketch geometry, and a relax-std-only polish phase
-(WASM/dylib plugin host, cargo-fuzz, 3MF).
+every fix gets a test). Phases 9–26 are shipped — each detailed below — covering
+parametric variables, offset/inset, measurement, assemblies & BOM, 3D edge
+fillet/chamfer (convex *and* non-convex), outline/stencil text, the constraint
+sketch solver, the UX overhaul, the Caliper rebrand & open-core licensing, loft,
+PDF vector export, the joinery + bevel_gear + dovetail_box skills, and sweep
+along a path (planar, hollow, and helical 3D). Further candidates:
+spline/ellipse sketch geometry, arbitrary user-drawn 3D sweep paths (`path3`
+polylines, beyond today's `helix`), variable-radius 3D fillets, a relax-std-only
+polish phase (WASM/dylib plugin host, cargo-fuzz, 3MF), and a hosted **Caliper
+Cloud** tier.
 
 ## Phase 9 — Parametric expressions & variables ✅ (v1.1)
 

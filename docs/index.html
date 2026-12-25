@@ -144,7 +144,7 @@ cad&gt; render mode=hlr
       <div class="card"><h3>3D solids &amp; CSG</h3><p>BSP mesh union/difference/intersection, shell, and edge fillet/chamfer — including concave inside corners on non-convex parts. Manifold-verified.</p></div>
       <div class="card"><h3>Extrude · revolve · loft · sweep</h3><p>Pull, spin, skin, or sweep 2D profiles into solids — lofts through stacked sections, and sweeps along a path — with a bore, a real hollow pipe.</p></div>
       <div class="card"><h3>Constraint solver</h3><p>Sketch points, segments, arcs &amp; circles; constrain (perpendicular, tangent, radius…) and <code>solve</code>.</p></div>
-      <div class="card"><h3>AI copilot</h3><p>Describe it in English; the model emits the same commands you type, inspecting &amp; repairing as it goes.</p></div>
+      <div class="card"><h3>AI copilot</h3><p>Describe it in English; the model emits the same commands you type, inspecting &amp; repairing as it goes. Needs an Anthropic API key (<code>ANTHROPIC_API_KEY</code>).</p></div>
       <div class="card"><h3>20+ parametric skills</h3><p>Gears, enclosures, gridfinity, sprockets, living hinges, monograms — driven by real engineering math.</p></div>
       <div class="card"><h3>Measurement</h3><p>Area, volume, centroid, surface area, genus, interference/clash, and planar cross-sections.</p></div>
       <div class="card"><h3>Text as geometry</h3><p>Single-stroke engraving text, and filled TrueType outlines for through-cuts and stencils.</p></div>
@@ -169,7 +169,8 @@ cargo install --git https://github.com/calipercad/caliper cad-cli
 <span class="k">measure</span> part            <span class="c"># volume · surface · genus</span>
 <span class="k">export</span> stl part.stl name=part
 
-<span class="c"># or just ask</span>
+<span class="c"># or just ask (needs an Anthropic API key)</span>
+export ANTHROPIC_API_KEY=sk-ant-…
 <span class="k">ai</span> a phone stand with a cable slot</pre>
   </section>
 

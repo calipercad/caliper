@@ -36,7 +36,7 @@ cutters, pen plotters, CNC, and 3D printers**.
 - **Parametric & constraint-driven.** `set` variables and `${…}` expressions
   drive any dimension; the `sketch`/`constrain`/`solve` solver finds geometry
   from geometric relations (perpendicular, equal, distance, …).
-- **20 parametric "skills."** Gears, sprockets, pulleys, cams, gridfinity bins,
+- **25 parametric "skills."** Gears, sprockets, pulleys, cams, gridfinity bins,
   enclosures, knobs, monograms, box templates, living hinges… driven by real
   engineering math. See [docs/SKILLS.md](docs/SKILLS.md); extend with your own
   ([docs/PLUGINS.md](docs/PLUGINS.md)).
@@ -195,11 +195,12 @@ Run `cad help` for the full reference. The essentials:
 
 ## Skills — the parametric library
 
-Run `skills` (or `cad skills`) to list all 20, with usage. By group:
+Run `skills` (or `cad skills`) to list all 25, with usage. By group:
 
-- **Mechanical:** `gear`, `sprocket`, `rack`, `pulley`, `cam`, `flange`, `washer`, `standoff`
+- **Mechanical:** `gear`, `sprocket`, `rack`, `pulley`, `cam`, `bevel_gear`, `flange`, `washer`, `standoff`
 - **Maker / 3D:** `gridfinity`, `enclosure`, `standoff_grid`, `knob`, `cable_clip`, `boxjoint`
 - **Craft / laser:** `monogram`, `mandala`, `card`, `box_template`, `living_hinge`, `honeycomb`
+- **Joinery:** `shelf_pin`, `drawer`, `tslot_joint`, `dovetail_box`
 
 The full gallery with parameters and previews is in [docs/SKILLS.md](docs/SKILLS.md).
 
@@ -331,8 +332,9 @@ profile has a bore (v1.12–1.13), and two more skills — `bevel_gear` +
 paths** — a `helix` for springs, coils & threads (v1.15). See
 [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md).
 
-Still zero-dependency, `std`-only. Candidate next steps: full 3D sweep paths,
-`bevel_gear`/`dovetail_box` skills, and a hosted **Caliper Cloud** tier.
+Still zero-dependency, `std`-only. Candidate next steps: arbitrary user-drawn
+3D sweep paths (`path3` polylines, beyond today's `helix`), broader non-convex
+fillet/chamfer generality, and a hosted **Caliper Cloud** tier.
 
 ## Contributing
 
