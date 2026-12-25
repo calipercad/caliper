@@ -430,11 +430,16 @@ pub fn extrude(shape: &Shape, height: f64) -> Result<Mesh> {
 /// surface it as an error here rather than return an invalid "solid" that would
 /// later corrupt a boolean, a volume/mass measurement, or an STL export.
 fn ensure_closed_manifold(m: Mesh, op: &str) -> Result<Mesh> {
-    if m.is_closed_manifold() {
+    // Directed-edge pairing alone can pass a pinched pseudo-manifold (e.g. a ring
+    // revolved so a pole pinches the minor loop) whose Euler characteristic is
+    // odd. Every closed orientable 2-manifold has χ = 2 − 2g, always even, so
+    // reject an odd χ too — independently catching that garbage for every
+    // generator (extrude/loft/sweep/revolve).
+    if m.is_closed_manifold() && m.euler_characteristic() % 2 == 0 {
         Ok(m)
     } else {
         Err(CadError::Geometry(format!(
-            "{op} produced a non-manifold solid — the profile is likely self-intersecting, open (for revolve, it must start and end on the axis), or has duplicate/degenerate vertices"
+            "{op} produced a non-manifold solid — the profile is likely self-intersecting, open (for revolve, an open half-section must touch the axis; a closed ring must not), or has duplicate/degenerate vertices"
         )))
     }
 }
@@ -735,23 +740,26 @@ fn point_in_tri_strict(p: Vec2, a: Vec2, b: Vec2, c: Vec2) -> bool {
 ///
 /// Two profile shapes produce a watertight solid:
 ///
-/// * **Lathe / cone** — the profile starts and/or ends **on the axis** (X = 0).
+/// * **Lathe / cone** — an **open** half-section that touches the axis (X = 0).
 ///   An on-axis point is a **pole**: all its angular copies are one shared
 ///   vertex, and the sector quad touching it collapses to a single fan triangle.
 ///   A profile running `0 0 … 0 h` therefore closes as bottom-pole fan, side
-///   skin, top-pole fan.
+///   skin, top-pole fan. (A *closed* contour touching the axis — e.g. the
+///   lathe-knob half-section marked `closed` — behaves identically: it is not
+///   wrapped, because its on-axis rows already cap it.)
 ///
-/// * **Torus** — the profile is a **closed loop that does not touch the axis**
-///   (both endpoints off-axis). Here there is no pole to cap the rims, so the
-///   *minor loop* itself must close: the edge from the last row back to the
-///   first is skinned, yielding a genus-1 closed 2-manifold. An explicit
-///   duplicate closing point (first ≈ last) is dropped so that closing edge is
-///   not degenerate.
+/// * **Torus** — a **closed cross-section that does not touch the axis**. There
+///   is no pole to cap the rims, so the *minor loop* must close: the edge from
+///   the last row back to the first is skinned, yielding a genus-1 closed
+///   2-manifold. Closure must be signalled **explicitly** by repeating the first
+///   point at the end of `profile` (that duplicate is dropped so the wrap edge is
+///   not degenerate). Position alone cannot distinguish a closed ring from an
+///   open chain, so an *open* off-axis polyline is **not** auto-closed.
 ///
-/// Any other profile (e.g. a single off-axis segment, or a chain with one open
-/// off-axis rim) is not a solid of revolution; it leaves an open rim and is
-/// reported by the closed-manifold guard rather than returned as an un-capped
-/// shell.
+/// Any other profile — a single off-axis segment, an open off-axis chain, or a
+/// closed ring that pinches the axis at an interior point — is not a solid of
+/// revolution: it leaves an open rim (or an odd-genus pinch) and is rejected by
+/// the closed-manifold guard rather than returned as an invalid "solid".
 pub fn revolve(profile: &[Vec2], seg: usize) -> Result<Mesh> {
     if profile.len() < 2 {
         return Err(CadError::Geometry(
@@ -765,8 +773,9 @@ pub fn revolve(profile: &[Vec2], seg: usize) -> Result<Mesh> {
     }
     let seg = seg.max(3);
 
-    // Drop an explicit duplicate closing point (first ≈ last) so a closed-loop
-    // profile's wrap edge isn't degenerate; the remaining rows are the loop.
+    // Explicit closure signal: a repeated first point marks a closed cross-
+    // section. Drop the duplicate so the wrap edge isn't degenerate; the
+    // remaining rows are the loop.
     let dup_close = profile.len() >= 3 && (profile[0] - profile[profile.len() - 1]).len() <= EPS;
     let rows = if dup_close {
         profile.len() - 1
@@ -779,11 +788,12 @@ pub fn revolve(profile: &[Vec2], seg: usize) -> Result<Mesh> {
         ));
     }
 
-    // A closed-loop (torus) profile has no on-axis endpoint to cap either rim, so
-    // the minor loop must be skinned closed. A profile with an on-axis endpoint
-    // is a lathe/cone capped by that pole — no wrap.
+    // Wrap the minor loop into a torus ONLY when the profile is explicitly closed
+    // AND no row touches the axis. A closed profile that touches the axis is a
+    // lathe (its on-axis rows are poles that cap it); an open profile is never
+    // auto-closed (so an open off-axis chain stays open and is rejected below).
     let on_axis: Vec<bool> = (0..rows).map(|j| profile[j].x.abs() <= EPS).collect();
-    let closed_loop = !on_axis[0] && !on_axis[rows - 1];
+    let closed_loop = dup_close && !on_axis.iter().any(|&a| a);
     let mut m = Mesh::new();
 
     // One shared pole vertex per on-axis (x≈0) profile row; every sector reuses
@@ -831,6 +841,16 @@ pub fn revolve(profile: &[Vec2], seg: usize) -> Result<Mesh> {
             if c != d {
                 m.tris.push([a, c, d]);
             }
+        }
+    }
+
+    // A torus cross-section may be wound either way; normalize to outward normals
+    // (positive enclosed volume) so a clockwise ring isn't returned inside-out.
+    // The lathe path is left untouched — a valid lathe already has positive
+    // volume, so this never flips it.
+    if closed_loop && m.signed_volume() < 0.0 {
+        for tri in &mut m.tris {
+            tri.swap(1, 2);
         }
     }
 
