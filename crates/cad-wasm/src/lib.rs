@@ -79,9 +79,15 @@ pub unsafe extern "C" fn cad_free(ptr: *mut u8, len: usize) {
 /// where `payload[0]` is a kind tag (`S`/`T`/`E`) and `payload[1..]` is the
 /// UTF-8 body. Free it with `cad_free(ret, 4 + payload_len)`.
 ///
-/// Any panic inside the kernel (a pathological script, say) is caught and
-/// reported as an error payload rather than aborting the wasm instance, so the
-/// playground stays alive across bad input.
+/// The [`catch_unwind`](std::panic::catch_unwind) below is **only effective on
+/// unwinding targets** (the native build and the host test suite), where it
+/// turns a kernel panic into an error payload. On the shipped browser target
+/// `wasm32-unknown-unknown`, panics *abort* (unwinding is unavailable, so
+/// `panic = "unwind"` can't be selected and `catch_unwind` never returns
+/// `Err`): a panicking kernel path **traps the whole wasm instance**, and this
+/// function does not return. Recovering from that is the host page's job — it
+/// wraps the call in `try`/`catch` and re-instantiates the module (see
+/// `web/app.js`), so one bad script can't permanently brick the playground.
 ///
 /// # Safety
 /// `ptr`/`len` must describe a valid, initialized byte range in wasm memory.
@@ -92,6 +98,8 @@ pub unsafe extern "C" fn cad_run(ptr: *const u8, len: usize) -> *mut u8 {
         String::from_utf8_lossy(bytes).into_owned()
     };
 
+    // Catches panics on native/test only; on wasm a panic has already aborted
+    // the instance before this could observe it (see the note above).
     let (kind, body) = match panic::catch_unwind(AssertUnwindSafe(|| run_script(&src))) {
         Ok(result) => result,
         Err(_) => (
