@@ -768,7 +768,20 @@ impl Interpreter {
             .contours
             .first()
             .ok_or_else(|| CadError::Geometry("revolve target has no contour".into()))?;
-        let mesh = geom3d::revolve(&profile.points, seg)?;
+        // The kernel signals a closed (torus) cross-section by a repeated first
+        // point. A `Contour` stores closure as a flag with no trailing duplicate,
+        // so append one here when the source contour is closed — this lets an
+        // off-axis closed ring revolve into a torus while an on-axis closed
+        // half-section (e.g. the lathe-knob) still reads as a lathe.
+        let mut pts = profile.points.clone();
+        if profile.closed {
+            if let (Some(&first), Some(&last)) = (pts.first(), pts.last()) {
+                if (first - last).len() > crate::math::EPS {
+                    pts.push(first);
+                }
+            }
+        }
+        let mesh = geom3d::revolve(&pts, seg)?;
         let name = args.name().unwrap_or_else(|| format!("{src_name}_rev"));
         self.scene.add(name.clone(), Geometry::Mesh(mesh));
         Ok(format!("revolved '{src_name}' → '{name}'"))
