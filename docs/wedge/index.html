@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caliper — auditable, air-gapped CAD</title>
+<meta name="description" content="Caliper is a single std-only Rust binary you can read end to end: zero third-party crates, runs fully offline / air-gapped, deterministic, and every design is a plain-text .cad script.">
+<meta name="robots" content="noindex">
+<!--
+  VALIDATION PAGE — not the main Caliper site, not linked from it.
+  Purpose: measure whether the "auditability / air-gap" framing pulls interest.
+
+  Headline variants under test (swap the <h1> to try another):
+    A. "Auditable, air-gapped, zero-dependency CAD."   (current)
+    B. "A CAD kernel you can read end to end."
+    C. "CAD for the air-gap: zero crates, no network, plain-text designs."
+    D. "The CAD binary your supply-chain audit can actually finish."
+
+  The email form has NO BACKEND. It currently falls back to mailto:.
+  To wire it before any deploy, see the comment above the <form> element.
+
+  No web fonts, no CDN, no analytics, no external requests — deliberately, so the
+  page honors the offline claim it makes. Keep it that way.
+-->
+<style>
+  :root{
+    --bg:#0b0d11; --panel:#11141a; --panel2:#151922; --ink:#e9ecf2; --muted:#8b95a4;
+    --line:#212834; --gold:#e8b765; --teal:#6fd3c6; --term:#0a0c10; --termink:#cfe8e3;
+    --radius:12px;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme:light){
+    :root{--bg:#f6f7f9;--panel:#ffffff;--panel2:#eef1f5;--ink:#141820;--muted:#58616f;
+      --line:#e0e5ec;--gold:#8f5b0d;--teal:#13796d;--term:#0d1117;--termink:#cfe8e3;}
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    line-height:1.6;-webkit-font-smoothing:antialiased;font-size:16.5px}
+  a{color:var(--gold);text-decoration:none}
+  a:hover{text-decoration:underline}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px}
+  .wrap{max-width:860px;margin:0 auto;padding:0 22px}
+  .mono{font-family:var(--mono)}
+
+  /* top bar */
+  .top{display:flex;align-items:center;gap:10px;padding:20px 0 0;font-family:var(--mono);
+    font-size:13px;color:var(--muted)}
+  .top .mk{width:22px;height:22px}
+  .top .nm{color:var(--ink);font-weight:700}
+  .top .nm .x{color:var(--gold)}
+  .top .spacer{flex:1}
+  .mk .leg{stroke:var(--ink);stroke-width:5.5;fill:none;stroke-linecap:round}
+  .mk .dim{stroke:var(--gold);stroke-width:2.6;fill:none;stroke-linecap:round}
+  .mk .pivot{fill:var(--gold)}
+
+  /* hero */
+  .hero{padding:52px 0 8px}
+  .badge{display:inline-block;font-family:var(--mono);font-size:12px;color:var(--teal);
+    border:1px solid var(--line);border-radius:6px;padding:4px 9px;margin-bottom:22px}
+  h1{font-family:var(--mono);font-weight:700;font-size:clamp(30px,6.4vw,52px);
+    line-height:1.08;letter-spacing:-.02em;margin:0 0 20px;max-width:16ch}
+  h1 .u{color:var(--gold)}
+  .lede{font-size:clamp(17px,2.3vw,20px);max-width:56ch;margin:0 0 10px;color:var(--ink)}
+  .lede b{color:var(--ink)}
+  .subn{color:var(--muted);max-width:58ch;margin:0 0 26px}
+
+  /* evidence terminal */
+  .term{background:var(--term);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 18px;margin:0 0 10px;overflow:auto;box-shadow:0 14px 36px rgba(0,0,0,.28)}
+  .term .bar{display:flex;gap:7px;margin-bottom:12px}
+  .term .bar i{width:11px;height:11px;border-radius:50%;background:#333a44;display:inline-block}
+  .term pre{margin:0;font-family:var(--mono);font-size:13.5px;line-height:1.5;color:var(--termink);
+    white-space:pre;letter-spacing:.2px}
+  .term .p{color:var(--teal)}
+  .term .c{color:#6b7684}
+  .term .g{color:var(--gold)}
+  .cap{color:var(--muted);font-size:13.5px;margin:0 0 30px}
+
+  .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 4px}
+  .btn{font-family:var(--mono);font-size:14px;padding:11px 18px;border-radius:9px;
+    border:1px solid var(--line);background:var(--panel);color:var(--ink);display:inline-block}
+  .btn:hover{text-decoration:none;border-color:var(--gold)}
+  .btn.pri{background:var(--gold);color:#17120a;border-color:var(--gold);font-weight:700}
+  @media (prefers-color-scheme:light){.btn.pri{color:#fff}}
+
+  /* sections */
+  .sec{padding:44px 0;border-top:1px solid var(--line)}
+  .sec:first-of-type{border-top:0}
+  .lbl{font-family:var(--mono);font-size:13px;color:var(--muted);margin:0 0 6px}
+  .lbl .h{color:var(--gold)}
+  .sec h2{font-size:clamp(21px,3.4vw,27px);margin:0 0 6px;letter-spacing:-.01em;line-height:1.2}
+  .sec .intro{color:var(--muted);max-width:60ch;margin:0 0 26px}
+
+  /* self-audit table */
+  .audit{display:grid;gap:0}
+  .arow{display:grid;grid-template-columns:1.1fr 1.4fr;gap:20px;padding:18px 0;
+    border-top:1px solid var(--line)}
+  .arow:first-child{border-top:0}
+  .arow .claim{font-weight:600}
+  .arow .claim .mn{display:block;font-weight:400;color:var(--muted);font-size:14px;margin-top:4px}
+  .arow .verify{align-self:start}
+  .arow .verify .vl{font-family:var(--mono);font-size:11px;color:var(--teal);
+    letter-spacing:.06em;display:block;margin-bottom:6px}
+  .arow .verify code{display:block;font-family:var(--mono);font-size:13px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:7px;padding:9px 11px;color:var(--ink);
+    white-space:pre-wrap;word-break:break-word}
+  .arow .verify .note{color:var(--muted);font-size:13px;margin:7px 0 0}
+  @media (max-width:620px){.arow{grid-template-columns:1fr;gap:12px}}
+
+  /* audience */
+  .who{display:grid;gap:0}
+  .wrow{padding:16px 0;border-top:1px solid var(--line)}
+  .wrow:first-child{border-top:0}
+  .wrow h3{margin:0 0 4px;font-size:17px}
+  .wrow p{margin:0;color:var(--muted)}
+
+  /* is / isn't two columns */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  @media (max-width:620px){.cols{grid-template-columns:1fr;gap:20px}}
+  .cols h3{font-family:var(--mono);font-size:14px;margin:0 0 12px}
+  .cols .is h3{color:var(--teal)}
+  .cols .isnt h3{color:var(--gold)}
+  .cols ul{margin:0;padding:0;list-style:none}
+  .cols li{position:relative;padding:0 0 11px 22px;color:var(--ink)}
+  .cols li .m{color:var(--muted)}
+  .cols .is li::before{content:"+";position:absolute;left:0;color:var(--teal);font-family:var(--mono);font-weight:700}
+  .cols .isnt li::before{content:"\2013";position:absolute;left:0;color:var(--gold);font-family:var(--mono);font-weight:700}
+
+  /* taste */
+  pre.code{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px;overflow:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:0 0 14px}
+  pre.code .c{color:var(--muted)}
+  pre.code .k{color:var(--teal)}
+  pre.code .o{color:var(--gold)}
+  .exports{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+  .exports span{font-family:var(--mono);font-size:12px;border:1px solid var(--line);
+    border-radius:6px;padding:4px 9px;color:var(--muted)}
+
+  /* form */
+  .capture{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:26px}
+  .capture h2{margin-top:0}
+  .capture form{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 10px;max-width:560px}
+  .capture input[type=email]{flex:1;min-width:220px;font-family:var(--mono);font-size:15px;
+    padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  .capture input[type=email]::placeholder{color:var(--muted)}
+  .capture .fine{color:var(--muted);font-size:13px;margin:4px 0 0;max-width:560px}
+  .capture .opts{color:var(--muted);font-size:14px;margin:16px 0 0}
+  .capture .opts b{color:var(--ink);font-weight:600}
+
+  footer{border-top:1px solid var(--line);margin-top:30px;padding:28px 0 60px;
+    color:var(--muted);font-size:13.5px}
+  footer .note{max-width:62ch;margin:0 0 14px}
+  footer a{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <svg class="mk" viewBox="0 0 64 64" aria-hidden="true">
+      <path class="leg" d="M32 11 L14 47"/><path class="leg" d="M32 11 L50 47"/>
+      <path class="dim" d="M14 47 V55 M50 47 V55 M13 55 H51"/>
+      <circle class="pivot" cx="32" cy="11" r="5.5"/>
+    </svg>
+    <span class="nm">caliper<span class="x">.cad</span></span>
+    <span class="spacer"></span>
+    <span>v1.17.0</span>
+  </div>
+
+  <header class="hero">
+    <span class="badge">pure Rust · std-only · zero crates</span>
+    <h1>Auditable, air&#8209;gapped, <span class="u">zero&#8209;dependency</span> CAD.</h1>
+    <p class="lede">
+      Caliper is a single Rust binary you can <b>read end to end</b>. The geometry
+      kernel is <b>std-only</b> — no third-party crates — so there is no dependency
+      tree to audit and nothing to fetch at build time.
+    </p>
+    <p class="subn">
+      It runs fully offline, on a disconnected machine. Every design is a plain-text
+      <code class="mono">.cad</code> script: diffable, reviewable, git- and CI-native.
+    </p>
+
+    <div class="term" aria-label="cargo tree output showing no third-party dependencies">
+      <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="p">$</span> cargo tree -p cad-cli
+cad-cli v1.17.0
+└── cad-core v1.17.0
+<span class="c"># that's the whole graph. two first-party crates, nothing under them.</span>
+<span class="c"># compare: a typical desktop-CAD or GUI stack pulls in hundreds of</span>
+<span class="c"># transitive crates — every one a line in your supply-chain review.</span></pre>
+    </div>
+    <p class="cap">The entire dependency graph. Run it yourself — the output is this short.</p>
+
+    <div class="cta-row">
+      <a class="btn pri" href="#keep-posted">Request the hardened build</a>
+      <a class="btn" href="https://github.com/calipercad/caliper">Read the source</a>
+    </div>
+  </header>
+
+  <section class="sec">
+    <p class="lbl"><span class="h">#</span> the claims — and how to check them</p>
+    <h2>Don't take our word for it.</h2>
+    <p class="intro">
+      An auditability pitch should survive being audited. Each claim below pairs with
+      the exact command you'd run to prove or disprove it, on your own machine.
+    </p>
+
+    <div class="audit">
+      <div class="arow">
+        <div class="claim">Zero third-party crates
+          <span class="mn">The kernel (<code class="mono">cad-core</code>) and CLI depend on nothing but the Rust standard library.</span>
+        </div>
+        <div class="verify">
+          <span class="vl">VERIFY</span>
+          <code>cargo tree -p cad-cli</code>
+          <p class="note">Two first-party crates, no transitive dependencies.</p>
+        </div>
+      </div>
+
+      <div class="arow">
+        <div class="claim">Runs air-gapped
+          <span class="mn">Modelling, meshing, measurement and export need no network at all.</span>
+        </div>
+        <div class="verify">
+          <span class="vl">VERIFY</span>
+          <code>cad run examples/bored-block.cad   <span style="color:var(--muted)"># NIC down</span></code>
+          <p class="note">Exports an STL offline. The optional AI copilot is the one
+            feature that reaches the network — turn it off and everything else still works.</p>
+        </div>
+      </div>
+
+      <div class="arow">
+        <div class="claim">Readable end to end
+          <span class="mn">About 16,000 lines of plain Rust across ~40 files — small enough for a person to actually review.</span>
+        </div>
+        <div class="verify">
+          <span class="vl">VERIFY</span>
+          <code>wc -l crates/cad-core/src/**/*.rs</code>
+          <p class="note">No codegen, no macros-from-crates, no vendored C/C++.</p>
+        </div>
+      </div>
+
+      <div class="arow">
+        <div class="claim">Deterministic output
+          <span class="mn">The same script produces the same geometry — reproducible in CI and across machines.</span>
+        </div>
+        <div class="verify">
+          <span class="vl">VERIFY</span>
+          <code>cad run part.cad &amp;&amp; md5 a.stl
+cad run part.cad &amp;&amp; md5 b.stl</code>
+          <p class="note">Re-run and diff the exports.</p>
+        </div>
+      </div>
+
+      <div class="arow">
+        <div class="claim">Designs are plain text
+          <span class="mn">No opaque binary project files — a design is a script you can read, diff and review.</span>
+        </div>
+        <div class="verify">
+          <span class="vl">VERIFY</span>
+          <code>git diff HEAD~1 part.cad</code>
+          <p class="note">A geometry change shows up as a readable line diff.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <p class="lbl"><span class="h">#</span> who it's for</p>
+    <h2>Built for places that can't phone home.</h2>
+    <div class="who">
+      <div class="wrow">
+        <h3>No-network &amp; classified build environments</h3>
+        <p>Defense, aerospace, and regulated hardware (medical, nuclear, industrial
+          safety) where the toolchain lives on a disconnected network and every
+          artifact has to be accounted for.</p>
+      </div>
+      <div class="wrow">
+        <h3>Supply-chain &amp; reproducible-build teams</h3>
+        <p>Nix / SLSA shops where "we audit every dependency" is policy, and a
+          400-crate tree is a compliance problem rather than a convenience.</p>
+      </div>
+      <div class="wrow">
+        <h3>Rust developers embedding a kernel</h3>
+        <p>Teams who want a parametric CAD kernel linked into their own binary —
+          no OCCT, no C++ build, no vendor cloud API, no FFI surface to vet.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <p class="lbl"><span class="h">#</span> where it fits, and where it stops</p>
+    <h2>Honest about the boundary.</h2>
+    <p class="intro">
+      Caliper is mesh-based, not B-rep. That rules out a whole class of work — and
+      we'd rather you know before you download than after.
+    </p>
+    <div class="cols">
+      <div class="is">
+        <h3>// good fit</h3>
+        <ul>
+          <li>Fixtures, brackets, enclosures, panels</li>
+          <li>3D-print, laser-cut, CNC &amp; G-code output</li>
+          <li>Parametric &amp; generative geometry from scripts</li>
+          <li>Embedding a CAD kernel in a Rust program</li>
+          <li>Exports: <span class="m">STL · SVG · DXF · G-code · OBJ · PDF</span></li>
+        </ul>
+      </div>
+      <div class="isnt">
+        <h3>// not this</h3>
+        <ul>
+          <li>Exact NURBS surfaces or B-rep fillets</li>
+          <li><span class="m">No</span> STEP / IGES export or interchange</li>
+          <li>Not a SolidWorks or Fusion replacement</li>
+          <li>Not for exact mechanical-CAD data exchange</li>
+          <li>3D fillet/shell: convex &amp; prismatic cases</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <p class="lbl"><span class="h">#</span> a taste</p>
+    <h2>A bored block, measured and exported.</h2>
+    <p class="intro">
+      A real <code class="mono">.cad</code> script from the repo. Solid booleans, mass
+      properties, a cross-section, and two exports — the whole run is offline.
+    </p>
+<pre class="code"><span class="c"># bored-block.cad — a block with a through-hole, measured and sliced</span>
+<span class="k">units</span> mm
+
+<span class="k">box</span> 60 40 20 name=blk
+<span class="k">cylinder</span> 8 30 name=bore
+<span class="k">translate</span> 30 20 -5 target=bore          <span class="c"># poke the drill through</span>
+<span class="k">subtract</span> blk bore name=block            <span class="c"># a real through-hole</span>
+
+<span class="k">measure</span> block                            <span class="c"># volume 43990.235 mm³ · closed · genus 1</span>
+<span class="k">section</span> block axis=z at=10 name=slice    <span class="c"># mid-height cut → rectangle + hole</span>
+
+<span class="k">export</span> <span class="o">stl</span> block.stl name=block
+<span class="k">export</span> <span class="o">svg</span> slice.svg name=slice</pre>
+    <div class="exports" aria-label="export formats">
+      <span>STL</span><span>SVG</span><span>DXF</span><span>G-code</span><span>OBJ</span><span>PDF</span>
+    </div>
+  </section>
+
+  <section class="sec" id="keep-posted">
+    <div class="capture">
+      <p class="lbl"><span class="h">#</span> keep me posted</p>
+      <h2>Want the hardened, air-gap build?</h2>
+      <p class="intro" style="margin-bottom:0">
+        We're gauging who needs an auditable, offline CAD toolkit before we build more.
+        Leave an email and we'll get in touch — what you're building, and what "auditable"
+        has to mean for your environment.
+      </p>
+
+      <!--
+        NO BACKEND IS WIRED. This form currently posts nowhere; it falls back to a
+        mailto: so a submission opens the visitor's mail client.
+
+        To collect responses before deploying, do ONE of:
+          1. Form service — set action to your endpoint and method="POST", e.g.
+             <form action="https://formspree.io/f/XXXXXXXX" method="POST">
+             and change the input `name` to one your service expects (Formspree uses
+             `email`). Remove the mailto fallback + the onsubmit handler below.
+          2. Your own handler — point action at an internal URL that records intent.
+
+        Do not deploy with the mailto fallback as the real capture mechanism: it
+        measures nothing (no submission is recorded server-side).
+      -->
+      <form action="mailto:hello@example.com" method="POST" enctype="text/plain"
+            onsubmit="return true">
+        <input type="email" name="email" required autocomplete="email"
+               placeholder="you@org.example" aria-label="Your email">
+        <button class="btn pri" type="submit">Keep me posted</button>
+      </form>
+      <p class="fine">
+        No tracker, no analytics, no third-party script on this page.
+        <strong>Backend unwired</strong> — this is a validation draft; see the source
+        for how to connect a form endpoint.
+      </p>
+
+      <p class="opts">
+        Prefer the direct route? <b>Open an issue</b> or watch releases on
+        <a href="https://github.com/calipercad/caliper">github.com/calipercad/caliper</a>.
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    <p class="note">
+      This is a focused validation page for one positioning of Caliper — the
+      auditable / air-gap wedge. It is <strong>not</strong> the main project site and
+      isn't linked from it. Claims here are drawn from an internal positioning read
+      and the repo's own source; the technical ones are checkable with the commands above.
+    </p>
+    Caliper — terminal-native, AI-assisted parametric CAD in pure Rust.<br>
+    <a href="https://github.com/calipercad/caliper">github.com/calipercad/caliper</a>
+    — Apache-2.0 — © 2026 Caliper CAD
+  </footer>
+
+</div>
+</body>
+</html>
