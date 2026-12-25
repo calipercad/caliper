@@ -180,6 +180,43 @@ fn involute_gears_extrude_to_closed_solids() {
     }
 }
 
+#[test]
+fn revolve_closes_axis_profiles_and_rejects_open_ones() {
+    // Lathe profile: starts and ends on the axis, so it closes into a watertight
+    // solid (bottom-pole fan, side skin, top-pole fan).
+    let knob = [
+        v(0., 0.),
+        v(16., 0.),
+        v(16., 4.),
+        v(8., 7.),
+        v(8., 22.),
+        v(14., 26.),
+        v(14., 30.),
+        v(0., 30.),
+    ];
+    let m = geom3d::revolve(&knob, 64).expect("lathe profile revolves");
+    assert!(
+        m.is_closed_manifold(),
+        "on-axis profile is a closed manifold"
+    );
+    assert!(
+        m.signed_volume() > 0.0,
+        "revolved solid has positive volume"
+    );
+
+    // A cone (apex on axis, base edge, back to axis) also closes.
+    let cone = [v(0., 0.), v(10., 0.), v(0., 20.)];
+    assert!(geom3d::revolve(&cone, 48).unwrap().is_closed_manifold());
+
+    // An off-axis open profile is not a solid of revolution: surfaced as an error
+    // rather than an un-capped shell.
+    let tube = [v(10., 0.), v(10., 20.)];
+    assert!(geom3d::revolve(&tube, 48).is_err(), "open rim must error");
+
+    // Negative radius is rejected up front.
+    assert!(geom3d::revolve(&[v(0., 0.), v(-5., 0.), v(0., 10.)], 16).is_err());
+}
+
 /// Mirror of the kernel's internal proper-crossing test, for the assertion above.
 fn properly_self_intersects(pts: &[Vec2]) -> bool {
     let n = pts.len();

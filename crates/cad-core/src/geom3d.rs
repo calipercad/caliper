@@ -438,7 +438,7 @@ fn ensure_closed_manifold(m: Mesh, op: &str) -> Result<Mesh> {
         Ok(m)
     } else {
         Err(CadError::Geometry(format!(
-            "{op} produced a non-manifold solid — the profile is likely self-intersecting or has duplicate/degenerate vertices"
+            "{op} produced a non-manifold solid — the profile is likely self-intersecting, open (for revolve, it must start and end on the axis), or has duplicate/degenerate vertices"
         )))
     }
 }
@@ -732,36 +732,79 @@ fn point_in_tri_strict(p: Vec2, a: Vec2, b: Vec2, c: Vec2) -> bool {
     (d1 < -EPS && d2 < -EPS && d3 < -EPS) || (d1 > EPS && d2 > EPS && d3 > EPS)
 }
 
-/// Revolve an open profile (list of XY points, X = radius, Y = height) around
-/// the Z axis to produce a solid of revolution (lathe).
+/// Revolve a profile (list of XY points, X = radius ≥ 0, Y = height) around the
+/// Z axis to produce a solid of revolution (lathe). The profile's row edges are
+/// skinned through `seg` angular sectors with the seam welded (modular wrap), so
+/// the side surface is closed all the way round.
+///
+/// A point on the axis (X = 0) is a **pole**: all its angular copies are one
+/// shared vertex, and the sector quad touching it collapses to a single fan
+/// triangle. A profile that starts and ends on the axis (the lathe case —
+/// `0 0 … 0 h`) therefore closes into a watertight solid: bottom-pole fan, side
+/// skin, top-pole fan. A profile that leaves both ends off the axis has open
+/// rims and is not a solid of revolution; that is reported by the closed-manifold
+/// guard rather than returned as an un-capped shell.
 pub fn revolve(profile: &[Vec2], seg: usize) -> Result<Mesh> {
     if profile.len() < 2 {
         return Err(CadError::Geometry(
             "revolve profile needs >= 2 points".into(),
         ));
     }
+    if profile.iter().any(|p| p.x < -EPS) {
+        return Err(CadError::Geometry(
+            "revolve profile radius (x) must be >= 0".into(),
+        ));
+    }
     let seg = seg.max(3);
-    let mut m = Mesh::new();
     let rows = profile.len();
-    for i in 0..seg {
-        let a = TAU * (i as f64 / seg as f64);
-        let (s, c) = a.sin_cos();
-        for &p in profile {
-            m.verts.push(Vec3::new(p.x * c, p.x * s, p.y));
+    let mut m = Mesh::new();
+
+    // One shared pole vertex per on-axis (x≈0) profile row; every sector reuses
+    // it so the axis is a single welded seam, not `seg` coincident vertices.
+    let on_axis: Vec<bool> = profile.iter().map(|p| p.x.abs() <= EPS).collect();
+    let mut pole = vec![0usize; rows];
+    for j in 0..rows {
+        if on_axis[j] {
+            pole[j] = m.verts.len();
+            m.verts.push(Vec3::new(0.0, 0.0, profile[j].y));
         }
     }
+
+    // vid[i][j] = vertex index for sector i, row j (the shared pole if on-axis).
+    let mut vid = vec![vec![0usize; rows]; seg];
+    for (i, row) in vid.iter_mut().enumerate() {
+        let a = TAU * (i as f64 / seg as f64);
+        let (s, c) = a.sin_cos();
+        for (j, slot) in row.iter_mut().enumerate() {
+            if on_axis[j] {
+                *slot = pole[j];
+            } else {
+                *slot = m.verts.len();
+                m.verts
+                    .push(Vec3::new(profile[j].x * c, profile[j].x * s, profile[j].y));
+            }
+        }
+    }
+
+    // Skin each profile edge across every sector; a quad corner that lands on a
+    // pole collapses the quad to one triangle (drop the degenerate half).
     for i in 0..seg {
         let ni = (i + 1) % seg;
         for j in 0..rows - 1 {
-            let a = i * rows + j;
-            let b = ni * rows + j;
-            let c = ni * rows + j + 1;
-            let d = i * rows + j + 1;
-            m.tris.push([a, b, c]);
-            m.tris.push([a, c, d]);
+            let a = vid[i][j];
+            let b = vid[ni][j];
+            let c = vid[ni][j + 1];
+            let d = vid[i][j + 1];
+            if a != b {
+                m.tris.push([a, b, c]);
+            }
+            if c != d {
+                m.tris.push([a, c, d]);
+            }
         }
     }
-    Ok(m)
+
+    ensure_closed_manifold(m, "revolve")
 }
 
 /// Loft (skin) a watertight solid through a stack of 2D `profiles`, each placed
