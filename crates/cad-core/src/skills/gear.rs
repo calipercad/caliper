@@ -109,6 +109,22 @@ pub fn involute_gear(teeth: usize, module: f64, pressure_deg: f64) -> Result<Con
         Vec2::new(p.x * c - p.y * s, p.x * s + p.y * c)
     };
 
+    // Interpolate between two angles along the *short* arc. `Vec2::angle` returns
+    // a value in (-π, π], so a tooth straddling that branch cut (e.g. the one at
+    // ±π) would otherwise interpolate the long way round and place its tip/root
+    // points on the opposite side of the gear — a self-touch that makes the
+    // profile non-simple and the extruded solid non-manifold.
+    let lerp_angle = |a0: f64, a1: f64, frac: f64| -> f64 {
+        let mut da = a1 - a0;
+        while da > PI {
+            da -= TAU;
+        }
+        while da < -PI {
+            da += TAU;
+        }
+        a0 + da * frac
+    };
+
     let mut pts: Vec<Vec2> = Vec::new();
 
     for k in 0..teeth {
@@ -141,7 +157,7 @@ pub fn involute_gear(teeth: usize, module: f64, pressure_deg: f64) -> Result<Con
         let tip_a0 = right.last().unwrap().angle();
         let tip_a1 = left.first().unwrap().angle();
         for i in 1..tip_seg {
-            let a = tip_a0 + (tip_a1 - tip_a0) * (i as f64 / tip_seg as f64);
+            let a = lerp_angle(tip_a0, tip_a1, i as f64 / tip_seg as f64);
             pts.push(Vec2::from_angle(a, r_out));
         }
         pts.extend_from_slice(&left);
@@ -158,7 +174,7 @@ pub fn involute_gear(teeth: usize, module: f64, pressure_deg: f64) -> Result<Con
             gap_a1
         };
         for i in 1..=root_seg {
-            let a = gap_a0 + (gap_a1 - gap_a0) * (i as f64 / (root_seg + 1) as f64);
+            let a = lerp_angle(gap_a0, gap_a1, i as f64 / (root_seg + 1) as f64);
             pts.push(Vec2::from_angle(a, r_root));
         }
     }

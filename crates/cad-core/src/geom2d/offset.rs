@@ -63,8 +63,15 @@ pub fn offset(shape: &Shape, dist: f64, join: JoinKind, seg: usize) -> Result<Sh
             _ => continue,
         };
         let out = Contour::new(pts, true);
-        // Also drop a loop that collapsed to ≈0 area or inverted its winding.
-        if out.area() <= EPS || out.signed_area().signum() != orig_sign {
+        // Drop a loop that collapsed to ≈0 area, inverted its winding, or folded
+        // into a self-intersection — all three are "inset past the feature width",
+        // surfaced (per this module's contract) as a dropped contour rather than
+        // self-intersecting junk. The fold case keeps a positive area and the
+        // original winding, so it needs its own check.
+        if out.area() <= EPS
+            || out.signed_area().signum() != orig_sign
+            || self_intersects(&out.points)
+        {
             continue;
         }
         contours.push(out);
@@ -72,6 +79,42 @@ pub fn offset(shape: &Shape, dist: f64, join: JoinKind, seg: usize) -> Result<Sh
     let mut result = Shape::new(contours);
     result.normalize_windings();
     Ok(result)
+}
+
+/// True if any two non-adjacent edges of the closed polygon properly cross.
+/// A folded inset (a concave region collapsing past its own width) yields a
+/// self-intersecting loop that can still carry positive area and the original
+/// winding sign, so the collapse/winding checks miss it; this closes that gap.
+fn self_intersects(pts: &[Vec2]) -> bool {
+    let n = pts.len();
+    if n < 4 {
+        return false;
+    }
+    for i in 0..n {
+        let a = pts[i];
+        let b = pts[(i + 1) % n];
+        for j in (i + 1)..n {
+            // Skip edges that share a vertex (adjacent, including the wrap pair).
+            if (i + 1) % n == j || (j + 1) % n == i {
+                continue;
+            }
+            if segments_properly_cross(a, b, pts[j], pts[(j + 1) % n]) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Transversal (proper) crossing of segments `ab` and `cd`: the endpoints of
+/// each straddle the other's supporting line. Collinear touches and shared
+/// endpoints (handled by the adjacency skip above) do not count.
+fn segments_properly_cross(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
+    let d1 = (b - a).cross(c - a);
+    let d2 = (b - a).cross(d - a);
+    let d3 = (d - c).cross(a - c);
+    let d4 = (d - c).cross(b - c);
+    ((d1 > 0.0) != (d2 > 0.0)) && ((d3 > 0.0) != (d4 > 0.0))
 }
 
 /// Offset one closed polygon's points by `dist`. Returns `None` if any edge

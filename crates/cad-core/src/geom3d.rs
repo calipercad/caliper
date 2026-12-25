@@ -424,7 +424,23 @@ pub fn extrude(shape: &Shape, height: f64) -> Result<Mesh> {
     if !built {
         return Err(CadError::Geometry("cannot extrude empty shape".into()));
     }
-    Ok(m)
+    ensure_closed_manifold(m, "extrude")
+}
+
+/// Post-condition guard for the solid generators (extrude/loft/sweep): the mesh
+/// they build must be a closed 2-manifold. A non-manifold result is the signal
+/// that the input profile was self-intersecting or degenerate (a bowtie, a
+/// duplicated or spur vertex) and slipped past the per-field argument checks —
+/// surface it as an error here rather than return an invalid "solid" that would
+/// later corrupt a boolean, a volume/mass measurement, or an STL export.
+fn ensure_closed_manifold(m: Mesh, op: &str) -> Result<Mesh> {
+    if m.is_closed_manifold() {
+        Ok(m)
+    } else {
+        Err(CadError::Geometry(format!(
+            "{op} produced a non-manifold solid — the profile is likely self-intersecting or has duplicate/degenerate vertices"
+        )))
+    }
 }
 
 /// Emit the side-wall quads for one loop occupying `[start, start+len)` inside
@@ -674,11 +690,20 @@ pub fn triangulate(pts: &[Vec2]) -> Result<Vec<[usize; 3]>> {
         }
         guard += 1;
         if !clipped || guard > max_guard {
-            // Fallback: fan triangulation from the first vertex. Not ideal for
-            // concave polygons but always terminates and never panics.
-            out.clear();
-            for i in 1..n - 1 {
-                out.push([0, i, i + 1]);
+            // Stall: no strictly-convex ear remains. A simple polygon always has
+            // at least three convex corners, so a full pass finding none means
+            // the remaining loop is a near-collinear sliver whose corners all sit
+            // below the convexity epsilon (common when a dense, smooth profile —
+            // an involute gear flank, a fine arc — is clipped down to its last
+            // few points). Keep every ear already clipped and fan *the remaining
+            // loop in order*: its triangles are thin but share exactly the
+            // boundary edges the side walls use, so an extruded solid stays a
+            // closed manifold — unlike the old fan over the whole original
+            // polygon, which discarded the good clips and tore the cap open on
+            // any concave shape. Always terminates; never panics.
+            let base = idx[0];
+            for w in 1..idx.len() - 1 {
+                out.push([base, idx[w], idx[w + 1]]);
             }
             return Ok(out);
         }
@@ -820,7 +845,7 @@ pub fn loft(profiles: &[&[Vec2]], zs: &[f64], seg: usize) -> Result<Mesh> {
         m.tris.push([bl + tr[0], bl + tr[1], bl + tr[2]]);
     }
 
-    Ok(m)
+    ensure_closed_manifold(m, "loft")
 }
 
 /// Sweep a 2D cross-section `profile` along a 2D `path` (a polyline in the XY
@@ -948,7 +973,7 @@ pub fn sweep(profile: &Shape, path: &[Vec3]) -> Result<Mesh> {
             tri.swap(1, 2);
         }
     }
-    Ok(m)
+    ensure_closed_manifold(m, "sweep")
 }
 
 /// Rodrigues rotation of `v` about a **unit** axis `k` by `angle` radians.

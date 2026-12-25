@@ -411,9 +411,15 @@ impl Shape {
                     break;
                 }
             }
-            match assigned {
-                Some(pos) => regions[pos].holes.push(&self.contours[hi]),
-                None => debug_assert!(false, "hole with no containing shell"),
+            // A hole with no containing shell comes from a malformed or
+            // self-intersecting input contour, where winding is ill-defined; it
+            // is dropped. Doing so consistently avoids panicking in a debug build
+            // while silently keeping an inconsistent release result. A solid
+            // built from what remains is still validated by the generators'
+            // closed-manifold guard, so a bad profile surfaces as an error there
+            // instead of a crash here.
+            if let Some(pos) = assigned {
+                regions[pos].holes.push(&self.contours[hi]);
             }
         }
         regions
