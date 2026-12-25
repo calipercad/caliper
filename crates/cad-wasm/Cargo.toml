@@ -1,0 +1,24 @@
+# The WASM edge for Caliper. This is a NEW "edge" crate: it wraps the std-only
+# kernel (cad-core) for the browser. Like cad-core and cad-cli it has ZERO
+# third-party dependencies — the browser bridge is a hand-written `extern "C"`
+# ABI (no wasm-bindgen), so the whole playground is pure std + raw WebAssembly.
+[package]
+name = "cad-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+description = "Browser (WASM) edge for Caliper: runs a .cad script and returns SVG or ASCII art"
+
+[lib]
+name = "cad_wasm"
+# cdylib → a standalone .wasm module loadable directly in the browser with
+# WebAssembly.instantiateStreaming (no bundler, no bindgen glue).
+crate-type = ["cdylib"]
+
+[dependencies]
+cad-core = { path = "../cad-core" }
