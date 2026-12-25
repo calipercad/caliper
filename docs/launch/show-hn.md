@@ -42,10 +42,12 @@ click through, no project binary to reverse-engineer in `git diff`.
 ```
 $ cad
 ┌─────────────────────────────────────────────────────────────┐
-│  Caliper — terminal CAD with AI + parametric skills           │
-│  type `help` for the language, `skills` to list generators    │
-│  `ai <describe it>` to design with Claude · `quit` to exit     │
+│  Caliper — terminal CAD with AI + parametric skills        │
 └─────────────────────────────────────────────────────────────┘
+  try:  box 40 40 20          a solid, then `render`
+        skill gear teeth=24   a parametric gear
+        ai a phone stand      design it with Claude
+  tutorial · help · skills · quit
 cad>
 ```
 
@@ -123,11 +125,11 @@ A parametric part — one set of numbers drives the whole thing:
 ```
 cad> set size 60       # outer diameter
 cad> set bolts 6       # number of bolt holes
-cad> circle ${size/2} name=body
-cad> circle ${size/5} name=center
+cad> circle $size/2 name=body
+cad> circle $size/5 name=center
 cad> subtract body center name=flange
-cad> circle ${size/20} name=bolt
-cad> translate ${size*0.36} 0 target=bolt
+cad> circle $size/20 name=bolt
+cad> translate $size*0.36 0 target=bolt
 cad> array $bolts kind=polar about=origin target=bolt name=bolts
 cad> export svg flange.svg
 cad> export dxf flange.dxf
