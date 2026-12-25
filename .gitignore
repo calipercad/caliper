@@ -7,6 +7,7 @@
 *.pdf
 !docs/logo.svg
 !docs/icon.svg
+!docs/launch/social-card.svg
 *.gcode
 .DS_Store
 *.swp
