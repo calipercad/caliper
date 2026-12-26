@@ -35,9 +35,29 @@ impl Skill for GearSkill {
             return Err(CadError::Arg("gear needs teeth>=4".into()));
         }
         let module = args.f64_or("module", 2.0)?;
+        if !module.is_finite() || module <= 0.0 {
+            return Err(CadError::Arg("gear needs module>0".into()));
+        }
         let pressure = args.f64_or("pressure", 20.0)?;
+        if !pressure.is_finite() || pressure <= 0.0 || pressure >= 90.0 {
+            return Err(CadError::Arg("gear needs 0<pressure<90 (degrees)".into()));
+        }
         let bore = args.f64_or("bore", 0.0)?;
+        // The bore must stay inside the root circle. A bore at or beyond the
+        // root diameter would invert the profile (the hole loop becomes the
+        // outer boundary) and silently export a wrong, slicer-acceptable
+        // part — reject it instead.
+        let root_dia = module * (teeth as f64 - 2.5);
+        if !bore.is_finite() || bore < 0.0 || bore >= root_dia {
+            return Err(CadError::Arg(format!(
+                "gear bore Ø{bore} must be < root Ø{root_dia:.2} \
+                 ({teeth}T module {module}); reduce bore or increase teeth/module"
+            )));
+        }
         let thickness = args.f64_or("thickness", 0.0)?;
+        if !thickness.is_finite() || thickness < 0.0 {
+            return Err(CadError::Arg("gear needs thickness>=0".into()));
+        }
 
         let profile = involute_gear(teeth, module, pressure)?;
         let mut shape = Shape::from_contour(profile);

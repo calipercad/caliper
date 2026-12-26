@@ -118,3 +118,33 @@ fn prose_lines_are_ignored() {
         r.transcript
     );
 }
+
+/// Filesystem commands from model output are blocked in AI mode: step
+/// rollback cannot undo file writes, so `export`/`save`/`load`/`import`
+/// (and recursive `ai`) error and are fed back for repair instead of running.
+#[test]
+fn ai_mode_blocks_filesystem_commands() {
+    let path = std::env::temp_dir().join("cad_ai_blocked_export.stl");
+    let _ = std::fs::remove_file(&path);
+    let tx = MockTransport::new(vec![
+        format!(
+            "circle 8 name=c\nextrude 5 target=c name=part\nexport stl {} name=part",
+            path.display()
+        ),
+        "circle 8 name=c\nextrude 5 target=c name=part\nDONE".to_string(),
+    ]);
+    let mut it = Interpreter::new();
+    let r = run_agent(&tx, &mut it, "an extruded disc", AgentMode::Create, 4).unwrap();
+    assert!(r.converged, "model repaired around the block");
+    assert_eq!(r.steps, 2, "blocked step + repaired step");
+    assert!(!path.exists(), "model-issued export must not write a file");
+    let saw_block = tx
+        .messages_on(1)
+        .iter()
+        .any(|m| m.content.contains("not available in AI mode"));
+    assert!(saw_block, "the block was fed back to the model");
+    assert!(
+        it.scene.get("part").is_some(),
+        "repaired design still built"
+    );
+}
