@@ -78,6 +78,22 @@ pub fn run_agent(
         let mut ran: Vec<String> = Vec::new();
         let mut skipped = 0usize;
         for line in &lines {
+            // Filesystem commands are never run from model output: rollback
+            // restores scene/history but cannot undo file writes, so a
+            // confused or prompt-injected model must not reach export/save/
+            // load/import (or recurse into `ai`). The error is fed back like
+            // any other step error so the model can repair around it; the
+            // user exports/saves explicitly once the design converges.
+            if let Some(cmd) = fs_command(line) {
+                step_err = Some((
+                    line.clone(),
+                    format!(
+                        "`{cmd}` is not available in AI mode (filesystem commands \
+                         are user-only); build the design and the user will export it"
+                    ),
+                ));
+                break;
+            }
             match interp.exec_line(line) {
                 Ok(_) => ran.push(line.clone()), // keep it concise: the command, not its echo
                 Err(e) if is_prose(line, &e.to_string()) => {
@@ -135,6 +151,20 @@ pub fn run_agent(
         steps,
         converged,
     })
+}
+
+/// The filesystem/recursion command a model line starts with, if any. These
+/// are blocked in AI mode (see the step loop): they read or write arbitrary
+/// paths, and step rollback cannot undo their side effects.
+fn fs_command(line: &str) -> Option<&'static str> {
+    match line.split_whitespace().next() {
+        Some("export") => Some("export"),
+        Some("save") => Some("save"),
+        Some("load") => Some("load"),
+        Some("import") => Some("import"),
+        Some("ai") => Some("ai"),
+        _ => None,
+    }
 }
 
 /// Whether a failed line is the model's prose rather than a (mistyped) command.
@@ -204,7 +234,9 @@ fn build_system(interp: &Interpreter) -> String {
          After you reply the commands run; you then receive the entity list and a render.\n\
          Emit more commands to fix or extend the design. When it fully matches the request, \
          reply with exactly one line containing only: DONE\n\
-         Prefer parametric `skill` commands when one fits. Give entities clear names.\n\n\
+         Prefer parametric `skill` commands when one fits. Give entities clear names. \
+         Never emit export/save/load/import — filesystem commands are disabled in AI mode; \
+         the user exports the finished design themselves.\n\n\
          ==== SKILLS ====\n{skills}\n==== LANGUAGE REFERENCE ====\n{reference}",
         reference = crate::script::LANGUAGE_REFERENCE
     )

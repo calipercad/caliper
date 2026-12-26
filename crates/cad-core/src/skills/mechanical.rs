@@ -44,8 +44,28 @@ impl Skill for FlangeSkill {
         let seg = args.usize_or("seg", 64)?;
         let thickness = args.f64_or("thickness", 0.0)?;
 
-        if outer <= 0.0 {
+        if !outer.is_finite() || outer <= 0.0 {
             return Err(CadError::Arg("flange needs outer>0".into()));
+        }
+        // A bore/bolt hole at or beyond the plate edge inverts the profile
+        // and silently exports a wrong part; reject instead.
+        if !bore.is_finite() || bore < 0.0 || bore >= outer {
+            return Err(CadError::Arg(format!(
+                "flange bore Ø{bore} must be < outer Ø{outer}"
+            )));
+        }
+        if bolts > 0 && bolt_dia > 0.0 {
+            let hole_outer = bolt_circle + bolt_dia;
+            let hole_inner = bolt_circle - bolt_dia;
+            if !bolt_circle.is_finite()
+                || !bolt_dia.is_finite()
+                || hole_outer >= outer
+                || hole_inner <= bore
+            {
+                return Err(CadError::Arg(format!(
+                    "flange bolt holes (Ø{bolt_dia} on Ø{bolt_circle}) must lie                      between bore Ø{bore} and outer Ø{outer}"
+                )));
+            }
         }
 
         let shape = flange_plate(outer, bore, bolt_circle, bolt_dia, bolts, seg);
@@ -122,6 +142,17 @@ impl Skill for SprocketSkill {
         let seg_tooth = args.usize_or("seg_tooth", 8)?;
         let thickness = args.f64_or("thickness", 0.0)?;
 
+        if !pitch.is_finite() || pitch <= 0.0 || !roller.is_finite() || roller <= 0.0 {
+            return Err(CadError::Arg("sprocket needs pitch>0 and roller>0".into()));
+        }
+        // Bore must stay inside the seating-pocket root (pitch Ø − roller Ø);
+        // beyond it the hole loop inverts the profile into a wrong part.
+        let root_dia = pitch / (PI / teeth as f64).sin() - roller;
+        if !bore.is_finite() || bore < 0.0 || bore >= root_dia {
+            return Err(CadError::Arg(format!(
+                "sprocket bore Ø{bore} must be < root Ø{root_dia:.2};                  reduce bore or increase teeth/pitch"
+            )));
+        }
         let profile = sprocket_profile(teeth, pitch, roller, seg_tooth)?;
         let mut shape = Shape::from_contour(profile);
         if bore > 0.0 {
@@ -339,6 +370,14 @@ impl Skill for PulleySkill {
 
         let (belt_pitch, groove_r, groove_depth, belt_label) = belt_spec(belt);
         let pd = teeth as f64 * belt_pitch / PI;
+        // Bore must stay inside the groove root circle; beyond it the hole
+        // loop inverts the profile into a wrong part.
+        let root_dia = pd + 0.4 * groove_r - 2.0 * groove_depth;
+        if !bore.is_finite() || bore < 0.0 || bore >= root_dia {
+            return Err(CadError::Arg(format!(
+                "pulley bore Ø{bore} must be < root Ø{root_dia:.2};                  reduce bore or increase teeth"
+            )));
+        }
 
         let profile = pulley_profile(teeth, pd, groove_r, groove_depth, seg_tooth)?;
         let mut shape = Shape::from_contour(profile);
@@ -469,9 +508,16 @@ impl Skill for CamSkill {
         }
         let cycloidal = motion.eq_ignore_ascii_case("cycloidal");
 
+        // Error rather than silently dropping an oversized bore.
+        if !bore.is_finite() || bore < 0.0 || bore / 2.0 >= base {
+            return Err(CadError::Arg(format!(
+                "cam bore Ø{bore} must be < base Ø{:.2}",
+                2.0 * base
+            )));
+        }
         let profile = cam_profile(base, lift, rise_deg, dwell_deg, cycloidal, seg);
         let mut shape = Shape::from_contour(profile);
-        if bore > 0.0 && bore / 2.0 < base {
+        if bore > 0.0 {
             shape.add_hole(Shape::circle(bore / 2.0, 48).contours.remove(0));
         }
 

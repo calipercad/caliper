@@ -43,8 +43,11 @@ cutters, pen plotters, CNC, and 3D printers**.
 - **AI copilot.** `ai "a 24-tooth gear with a 5mm bore, 6mm thick"` runs an
   inspect→run→repair loop with Claude. Zero HTTP deps — it shells out to
   `curl` and parses the JSON reply with a tiny `std`-only reader (no `jq`).
-- **Round-trips the real world.** Import SVG/DXF/STL, `undo`/`redo`, `watch` a
-  file, and export SVG, PDF, DXF, G-code (G2/G3 arcs), STL (ASCII + binary), OBJ.
+- **Exports for the real world; re-imports its own files.** Export SVG, PDF,
+  DXF, G-code (G2/G3 arcs), STL (ASCII + binary), OBJ for laser/CNC/3D
+  printing (verify in your slicer/cutter software). `import` reads back the
+  SVG/DXF/STL subset Caliper itself writes — arbitrary files from other CAD
+  tools are not yet supported. Plus `undo`/`redo` and `watch` a file.
 - **Zero dependencies.** The entire kernel is `std`-only Rust — and so is the
   `cad` binary; it only shells out to ubiquitous programs at the edges
   (`curl` for AI, `stty` for the live TUI's raw mode).
